@@ -118,6 +118,9 @@ def _collect(text: str, pattern: re.Pattern[str], style: str,
             if not nums:
                 continue
         elif style in ("numeric", "chinese"):
+            prefix = text[max(0, m.start()-30):m.start()]
+            if re.search(r"(?<!\d)0(?!\d)", spec) or re.search(r"(?:∈|\\in|interval|区间|范围)\s*$", prefix, re.I):
+                continue
             nums = _expand_numbers(spec)
             if not nums:
                 continue

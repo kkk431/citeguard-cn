@@ -63,8 +63,8 @@ def ocr_pdf(path: str | Path, max_pages: int = DEFAULT_MAX_PAGES) -> str:
                     pass
             if not result:
                 continue
-            # RapidOCR returns [box, text, score] entries in reading order.
-            lines = [_clean_ocr_text(item[1]) for item in result if item and item[1]]
+            # OCR's default row order interleaves two-column references.
+            lines = [_clean_ocr_text(item[1]) for item in _reading_order(result, image.shape[1]) if item and item[1]]
             lines = [line for line in lines if line]
             if lines:
                 pages.append("\n".join(lines))
@@ -74,6 +74,24 @@ def ocr_pdf(path: str | Path, max_pages: int = DEFAULT_MAX_PAGES) -> str:
         except Exception:
             pass
     return _merge_reference_numbers("\n\n".join(pages))
+
+
+def _reading_order(result, width):
+    """Read separated columns vertically; keep spanning headers/footers."""
+    mid = width / 2
+    bounds = lambda item: (min(p[0] for p in item[0]), max(p[0] for p in item[0]), min(p[1] for p in item[0]))
+    left, right, spans = [], [], []
+    for item in result:
+        x0, x1, y = bounds(item)
+        (left if x1 < mid else right if x0 > mid else spans).append(item)
+    if min(len(left), len(right)) < 8 or len(spans) > len(result) * .15:
+        return result
+    top = min(bounds(item)[2] for item in left + right)
+    bottom = max(bounds(item)[2] for item in left + right)
+    if any(top + 30 < bounds(item)[2] < bottom - 30 for item in spans):
+        return result
+    order = lambda items: sorted(items, key=lambda item: (bounds(item)[2], bounds(item)[0]))
+    return order([item for item in spans if bounds(item)[2] <= top + 30]) + order(left) + order(right) + order([item for item in spans if bounds(item)[2] > top + 30])
 
 
 _CJK_GAP_RE = re.compile(r"(?<=[\u4e00-\u9fff])\s+(?=[\u4e00-\u9fff])")

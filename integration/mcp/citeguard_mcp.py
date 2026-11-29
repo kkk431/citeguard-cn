@@ -122,6 +122,18 @@ TOOLS = [
     },
 ]
 
+TOOLS.append({
+    "name": "citeguard_lookup_paper",
+    "description": "联网查原论文题录与摘要原文，返回来源及候选匹配状态；模型可协助修正检索词，禁止将生成摘要当作原文。",
+    "inputSchema": {"type": "object", "properties": {"title": {"type": "string"}, "doi": {"type": "string"}}, "additionalProperties": False},
+})
+
+TOOLS.append({
+    "name": "citeguard_fulltext_evidence",
+    "description": "获取被引论文开放全文，检索支持引用句的原文与表格片段，返回 PDF 页码和来源。默认只取证，不调用判定模型；无全文则明确降级摘要。",
+    "inputSchema": {"type": "object", "properties": {"claim": {"type": "string"}, "title": {"type": "string"}, "doi": {"type": "string"}, "url": {"type": "string"}, "abstract": {"type": "string"}}, "required": ["claim", "title"], "additionalProperties": False},
+})
+
 _TOOL_NAMES = tuple(tool["name"] for tool in TOOLS)
 
 
@@ -315,7 +327,24 @@ def _tool_live_check(arguments: dict) -> dict:
     return request_json("POST", "/api/live/check", payload)
 
 
+def _tool_lookup_paper(arguments: dict) -> dict:
+    title = _require_text(arguments, "title", max_length=1000, optional=True)
+    doi = _require_text(arguments, "doi", max_length=200, optional=True)
+    if not title and not doi:
+        raise CiteGuardError("请提供题名或 DOI")
+    return request_json("POST", "/api/papers/lookup", {"title": title, "doi": doi})
+
+
+def _tool_fulltext_evidence(arguments: dict) -> dict:
+    payload = {key: _require_text(arguments, key, max_length=limit, optional=key not in {"claim", "title"})
+               for key, limit in (("claim", 1000), ("title", 1000), ("doi", 200), ("url", 2048), ("abstract", 12000))}
+    payload["retrieve_only"] = True
+    return request_json("POST", "/api/support/fulltext", payload)
+
+
 _HANDLERS = {
+    "citeguard_fulltext_evidence": _tool_fulltext_evidence,
+    "citeguard_lookup_paper": _tool_lookup_paper,
     "citeguard_health": _tool_health,
     "citeguard_check_support": _tool_check_support,
     "citeguard_live_check": _tool_live_check,

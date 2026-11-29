@@ -1,0 +1,16 @@
+{% if status %}
+<section class="wrap" style="padding:18px 0 0">
+  <div class="panel" style="margin-bottom:8px">
+    <div class="section-head" style="margin-bottom:12px"><h2>运行状态</h2><span class="hint">部署环境自检；密钥只显示是否配置，不输出内容</span></div>
+    <div class="metric-grid bench-status">
+      {% for item in status %}
+      <div class="metric" data-status-label="{{ item.label }}" style="text-align:left;align-items:flex-start">
+        <span class="pill {{ item.state }}"><i></i>{{ item.label }}</span>
+        <b style="font-size:16px;display:block;margin:8px 0 4px">{{ item.value }}</b>
+        <span style="text-align:left">{{ item.hint }}</span>
+      </div>
+      {% endfor %}
+    </div>
+  </div>
+</section>
+{% endif %}

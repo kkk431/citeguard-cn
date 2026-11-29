@@ -218,6 +218,9 @@ def judge_endpoint() -> tuple[str, str, str]:
     if entry:
         base = entry.get("base_url") or config.DEEPSEEK_BASE_URL
         model = entry.get("model") or config.DEEPSEEK_MODEL
+        if entry.get("id") == "user-api":
+            from .model_connection import key_for
+            return base.rstrip("/"), model, key_for(base)
         key = os.environ.get("CITEGUARD_JUDGE_API_KEY") or config.DEEPSEEK_API_KEY
         return base.rstrip("/"), model, key
     base = os.environ.get("CITEGUARD_JUDGE_BASE_URL") or config.DEEPSEEK_BASE_URL
@@ -229,7 +232,13 @@ def judge_endpoint() -> tuple[str, str, str]:
 def judge_available() -> bool:
     """True when a judge endpoint is configured (a local server needs no key)."""
     _base, _model, key = judge_endpoint()
-    return bool(key or os.environ.get("CITEGUARD_JUDGE_BASE_URL"))
+    from .model_registry import active_model
+    from urllib.parse import urlparse
+    active = active_model() or {}
+    local = urlparse(_base).hostname in {"127.0.0.1", "localhost", "::1"}
+    if active.get("id") == "user-api":
+        return bool(key or local)
+    return bool(key or os.environ.get("CITEGUARD_JUDGE_BASE_URL") or (active and local))
 
 
 def _cache_path(claim: str, abstract: str, audit: bool = True):
@@ -539,7 +548,7 @@ def apply_grounding(result: Optional[dict], evidence: str) -> Optional[dict]:
     if not found:
         conf = float(result.get("confidence") or 0.0)
         result["confidence"] = round(conf * 0.6, 3)
-        result["reason"] = (result.get("reason") or "") + "；证据原句未在摘要中逐字找到，置信度下调"
+        result["reason"] = (result.get("reason") or "") + "；证据原句未在所用证据中逐字找到，置信度下调"
     return result
 
 

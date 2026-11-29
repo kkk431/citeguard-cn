@@ -921,6 +921,7 @@ def search_arxiv(title: str, limit: int = 3) -> list[Candidate]:
             out.append(
                 Candidate(
                     source="arxiv",
+                    abstract=" ".join((e.findtext("a:summary", default="", namespaces=_ATOM) or "").split()),
                     title=(title_el.text or "").strip() if title_el is not None else "",
                     year=year,
                     authors=[a for a in authors if a],
@@ -983,6 +984,7 @@ def _arxiv_by_id(arxiv_id: str) -> list[Candidate]:
         out.append(
             Candidate(
                 source="arxiv:id",
+                abstract=" ".join((e.findtext("a:summary", default="", namespaces=_ATOM) or "").split()),
                 title=(title_el.text or "").strip() if title_el is not None else "",
                 doi=(doi_el.text or "").strip() if doi_el is not None else "",
                 year=year,
@@ -1526,6 +1528,8 @@ def _unreliable_title(ref: Reference) -> str | None:
     title = (ref.title or "").strip()
     if not title:
         return None
+    if not ref.doi and re.fullmatch(r"[\d\W]+", title):
+        return "题名仅含数字或页码"
     if _CAPTION_TITLE_RE.match(title):
         return "题名是图表标题"
     if re.match(r"^https?://", title):
@@ -1790,9 +1794,9 @@ def _verify_reference(
                 "（也可能是引文作者有误），请核对作者"
             )
     elif ts >= 0.78:
-        status = "Minor"
-        mism = ["title"]
-        notes.append(f"partial title match ({ts:.2f})")
+        status = "Unverified"
+        mism = []
+        notes.append(f"仅部分题名相似（{ts:.2f}），尚不能确认是同一篇论文；保留候选供核对，不按元数据错误扣分")
     else:
         # A weak best match is *not* evidence of a fabricated citation: most
         # Chinese journal articles are simply not indexed. Report "unverified"

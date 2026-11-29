@@ -7,6 +7,7 @@
   <meta name="description" content="中文论文引文核验工作台：逐条核验参考文献是否真实存在、是否支持正文那句话、是否符合 GB/T 7714-2025，并给出证据与修改建议。">
   <link rel="icon" type="image/svg+xml" href="/static/img/favicon.svg">
   <link rel="stylesheet" href="/static/css/landing.css?v={{ request.app.version }}">
+  <link rel="stylesheet" href="/static/css/showcase.css?v=1">
   <script>document.documentElement.classList.add('js');</script>
 </head>
 <body class="landing">
@@ -25,7 +26,9 @@
     </a>
     <nav class="l-links" aria-label="首页导航">
       <a href="#why">产品</a>
-      <a href="#numbers">真实数字</a>
+      <a href="#evaluation">实验评测</a>
+      <a href="#architecture">方法架构</a>
+      <a href="#examples">案例展示</a>
       <a href="#how">工作流</a>
       <a href="#open">开源与边界</a>
     </nav>
@@ -240,11 +243,39 @@
             <p class="note">数据标签为构造规则生成，不是人工双标；模型卡与边界写在仓库 docs/ 下。</p>
             <div style="margin-top:22px;display:flex;gap:10px;flex-wrap:wrap">
               <a class="btn-l ghost" style="padding:11px 16px;font-size:13.5px" href="https://github.com/kkk431/citeguard-cn" target="_blank" rel="noopener">打开 GitHub ↗</a>
-              <a class="btn-l ghost" style="padding:11px 16px;font-size:13.5px" href="/benchmark">看公开评测</a>
+              <a class="btn-l ghost" style="padding:11px 16px;font-size:13.5px" href="#evaluation">看公开评测</a>
             </div>
           </div>
         </aside>
       </div>
+    </div>
+  </section>
+
+  <section class="block tight" id="project-showcase">
+    <div class="wrap">
+      <div class="sec-head reveal">
+        <div class="sec-tag">Design, evidence &amp; open resources</div>
+        <h2>从方法设计，到实验验证。</h2>
+        <p>项目架构、评测记录、开源资源和案例集中在这里。展开查看完整资料，也可以直接进入工作台开始核验。</p>
+      </div>
+      <details class="showcase-fold reveal" id="architecture">
+        <summary><span class="showcase-index">01</span><span><b>方法架构与开源资源</b><small>处理流程、自研模块、外部资源与许可</small></span><span class="showcase-plus" aria-hidden="true">＋</span></summary>
+        <div class="showcase-content">{% include "_showcase_about.html" %}</div>
+      </details>
+      <details class="showcase-fold reveal" id="evaluation">
+        <summary><span class="showcase-index">02</span><span><b>实验评测与成果记录</b><small>CiteBench、支持度、人工盲标、视觉模型与真实论文实验</small></span><span class="showcase-plus" aria-hidden="true">＋</span></summary>
+        <div class="showcase-content">
+          <p class="showcase-chart-status" id="showcase-chart-status" role="status"></p>
+          {% include "_showcase_benchmark.html" %}
+        </div>
+      </details>
+      <details class="showcase-fold reveal" id="examples">
+        <summary><span class="showcase-index">03</span><span><b>案例展示与功能演示</b><small>证据地图示例、图表核验与操作入口</small></span><span class="showcase-plus" aria-hidden="true">＋</span></summary>
+        <div class="showcase-content showcase-examples">
+          <article class="panel-l"><h3>CiteMap 证据地图示例</h3><p>固定示例覆盖 4 个主题，包含 40 条人工示例；可查看论文、断言、证据及其关系，并使用核对模式逐项检查。</p><p class="note">示例与机器生成结果分层展示，机器结果需人工核对，不能当作人工金标准。</p><a class="btn-l ghost" href="/citemap">打开证据地图 →</a></article>
+          <article class="panel-l"><h3>图表与结论核验</h3><p>输入图表和对应结论，检查趋势、方向与数值表述。下方是可用于试用的演示图。</p><div class="showcase-demo-images"><img src="/static/img/figure_demo_line.png" alt="趋势折线图演示素材" loading="lazy"><img src="/static/img/figure_demo_bar.png" alt="类别柱状图演示素材" loading="lazy"></div><a class="btn-l ghost" href="/figure">打开图表核验 →</a></article>
+        </div>
+      </details>
     </div>
   </section>
 
@@ -279,8 +310,8 @@
       </div>
       <nav class="foot-links" aria-label="页脚导航">
         <a href="/workspace">工作台</a>
-        <a href="/benchmark">评测</a>
-        <a href="/about">方法与边界</a>
+        <a href="#evaluation">评测</a>
+        <a href="#architecture">方法与边界</a>
         <a href="https://github.com/kkk431/citeguard-cn" target="_blank" rel="noopener">GitHub ↗</a>
       </nav>
     </div>
@@ -292,5 +323,6 @@
 </footer>
 
 <script src="/static/js/landing.js?v={{ request.app.version }}"></script>
+<script src="/static/js/showcase.js?v=1"></script>
 </body>
 </html>

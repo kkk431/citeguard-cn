@@ -2,13 +2,16 @@
   "use strict";
   var grid = document.getElementById("judge-grid");
   var current = document.getElementById("judge-current-body");
+  var baseInput=document.getElementById("api-base-url"),modelInput=document.getElementById("api-model"),keyInput=document.getElementById("api-key"),feedback=document.getElementById("api-result");
   var SOURCE = { hosted: ["云端", "badge-amber"], local: ["本地开源", "badge-mint"], adapter: ["本地 adapter", "badge-cyan"] };
 
   function esc(s) { return String(s == null ? "" : s).replace(/[&<>"']/g, function (c) { return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]; }); }
 
   function render(data) {
     var cur = data.current || {};
+    if(!baseInput.dataset.edited){baseInput.value=cur.base_url||"https://api.deepseek.com/v1";modelInput.value=cur.model||"deepseek-chat";}
     current.innerHTML = "判定端点 <code>" + esc(cur.base_url || "") + "</code> · 模型 <code>" + esc(cur.model || "") + "</code> · 来源 <b>" + esc(cur.label || "环境变量") + "</b>";
+    current.innerHTML += '<p>' + (cur.key_configured ? 'API Key：已被当前服务读取（是否有效需实际调用确认）' : 'API Key：当前服务未读取到') + ' · ' + (cur.available ? '模型已配置' : '模型未配置，支持度判定及模型辅助提取不可用') + '</p>';
     grid.innerHTML = "";
     (data.models || []).forEach(function (m) {
       var src = SOURCE[m.source] || [m.source, "badge-mint"];
@@ -56,5 +59,23 @@
       render(await r.json());
     } catch (e) { current.textContent = "读取失败：" + e.message; }
   }
+  [baseInput,modelInput].forEach(function(input){input.addEventListener("input",function(){baseInput.dataset.edited="1";});});
+  async function configure(action) {
+    if(!document.getElementById("api-connection-form").reportValidity())return;
+    var controls=[document.getElementById("api-save"),document.getElementById("api-test"),document.getElementById("api-clear")];
+    controls.forEach(function(button){button.disabled=true;});
+    feedback.textContent=action==="test"?"正在实际调用模型，可能需要十几秒…":"正在保存…";
+    try{
+      var payload={base_url:baseInput.value.trim(),model:modelInput.value.trim(),api_key:action==="clear"?"":keyInput.value,clear_key:action==="clear"};
+      var response=await fetch(action==="test"?"/api/models/connection/test":"/api/models/connection",{method:action==="test"?"POST":"PUT",headers:{"Content-Type":"application/json"},body:JSON.stringify(payload)});
+      var data=await response.json();if(!response.ok||!data.ok)throw new Error(data.detail||data.error||"操作失败");
+      if(action!=="test"){keyInput.value="";delete baseInput.dataset.edited;await load();}
+      feedback.textContent=action==="test"?"实际调用成功 · "+data.latency_ms+" ms（未保存本次输入）":action==="clear"?"已清除已保存密钥；当前连接配置已启用。":"已保存并启用，立即生效。可点击“测试实际调用”确认密钥和模型可用。";
+    }catch(error){feedback.textContent=error.message;}
+    finally{controls.forEach(function(button){button.disabled=false;});}
+  }
+  document.getElementById("api-connection-form").addEventListener("submit",function(event){event.preventDefault();configure("save");});
+  document.getElementById("api-test").onclick=function(){configure("test");};
+  document.getElementById("api-clear").onclick=function(){configure("clear");};
   load();
 })();

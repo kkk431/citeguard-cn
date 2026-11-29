@@ -79,7 +79,7 @@ def build_charts(report: dict) -> list[dict]:
     top = sorted(field_counts.items(), key=lambda kv: (-kv[1], kv[0]))[:6]
     charts.append({
         "id": "compliance",
-        "title": "GB/T 格式问题 Top 字段",
+        "title": "适用规则检查问题 Top 字段",
         "subtitle": f"共 {issue_total} 条 warning/error（info 级提示不计入）",
         "total": issue_total,
         "rows": [

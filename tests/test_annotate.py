@@ -98,7 +98,9 @@ def test_reports_zip_bundles_several(isolated_project):
     assert r.status_code == 200
     with zipfile.ZipFile(io.BytesIO(r.content)) as zf:
         names = set(zf.namelist())
-    assert {"batcha/report.json", "batcha/report.html", "batchb/report.json", "all.ris"} <= names
+        import json
+        folders = json.loads(zf.read("manifest.json"))["folders"]
+    assert {folders["batcha"] + "/report.json", folders["batcha"] + "/report.html", folders["batchb"] + "/report.json", "all.ris"} <= names
     assert "manifest.json" in names
     assert client.get("/api/reports/zip?ids=").status_code == 400
     assert client.get("/api/reports/zip?ids=none").status_code == 404

@@ -28,7 +28,7 @@ import pytest
 ROOT = Path(__file__).resolve().parents[1]  # citeguard/
 SERVER_SCRIPT = ROOT / "integration" / "mcp" / "citeguard_mcp.py"
 
-TOOL_NAMES = {"citeguard_health", "citeguard_check_support", "citeguard_live_check"}
+TOOL_NAMES = {"citeguard_health", "citeguard_check_support", "citeguard_live_check", "citeguard_lookup_paper", "citeguard_fulltext_evidence"}
 
 
 # --------------------------------------------------------------------------- #
@@ -104,6 +104,10 @@ class MockCiteGuard(BaseHTTPRequestHandler):
                     "prompt_version": "mock",
                 },
             )
+        elif self.path == "/api/support/fulltext":
+            self._send(200, {"level": "fulltext", "passages": [{"page": 3, "text": "Original result."}], "source_url": "https://arxiv.org/pdf/test"})
+        elif self.path == "/api/papers/lookup":
+            self._send(200, {"status": "matched", "paper": {"title": body.get("title"), "abstract": "Source abstract", "source": "arxiv"}, "generated": False})
         elif self.path == "/api/live/check":
             self._send(
                 200,
@@ -352,13 +356,20 @@ def test_notification_initialized_is_not_answered(client):
     assert client.messages.empty()
 
 
-def test_tools_list_exposes_three_documented_tools(mcp):
+def test_lookup_paper_returns_source_abstract(mcp, mock_service):
+    response = mcp.call_tool("citeguard_lookup_paper", {"title": "Test paper"})
+    payload = json.loads(_tool_text(response))
+    assert payload["paper"]["abstract"] == "Source abstract"
+    assert payload["generated"] is False
+
+
+def test_tools_list_exposes_documented_tools(mcp):
     mcp.send("tools/list")
     response = mcp.read()
 
     tools = response["result"]["tools"]
     assert {tool["name"] for tool in tools} == TOOL_NAMES
-    assert len(tools) == 3
+    assert len(tools) == 5
 
     by_name = {tool["name"]: tool for tool in tools}
     for tool in tools:
@@ -606,3 +617,10 @@ def test_server_script_uses_stdlib_only():
     }
     assert imports <= {"json", "os", "sys", "urllib.error", "urllib.parse", "urllib.request"}
     assert "from __future__" in source
+
+
+def test_fulltext_tool_returns_page_evidence(mcp, mock_service):
+    result = mcp.call_tool("citeguard_fulltext_evidence", {"claim": "Original result", "title": "Test paper"})
+    payload = json.loads(_tool_text(result))
+    assert payload["passages"][0]["page"] == 3
+    assert mock_service[1].calls[-1]["body"]["retrieve_only"] is True

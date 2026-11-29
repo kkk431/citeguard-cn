@@ -28,6 +28,7 @@ MODEL_NAME = os.environ.get("VL_MODEL_NAME", "qwen2.5-vl-7b")
 PORT = int(os.environ.get("PORT", "8099"))
 app = FastAPI(title="citeguard-vl", version="0.1.0")
 _lock = threading.Lock()
+_load_lock = threading.Lock()
 _model = None
 _processor = None
 
@@ -41,17 +42,22 @@ class ChatRequest(BaseModel):
 
 def _load() -> None:
     global _model, _processor
-    if _model is not None:
-        return
-    arch = (AutoConfig.from_pretrained(MODEL_PATH).architectures or [""])[0]
-    if "Qwen3VL" in arch:
-        from transformers import Qwen3VLForConditionalGeneration as ModelCls
-    else:
-        from transformers import Qwen2_5_VLForConditionalGeneration as ModelCls
-    _model = ModelCls.from_pretrained(
-        MODEL_PATH, torch_dtype=torch.bfloat16, device_map="cuda"
-    ).eval()
-    _processor = AutoProcessor.from_pretrained(MODEL_PATH)
+    with _load_lock:
+        if _model is not None and _processor is not None:
+            return
+        _model, _processor = None, None
+        arch = (AutoConfig.from_pretrained(MODEL_PATH).architectures or [""])[0]
+        if "Qwen3VL" in arch:
+            from transformers import Qwen3VLForConditionalGeneration as ModelCls
+        else:
+            from transformers import Qwen2_5_VLForConditionalGeneration as ModelCls
+        # Fail on missing processor dependencies before allocating GPU weights.
+        # Publish both objects only after initialization completes successfully.
+        processor = AutoProcessor.from_pretrained(MODEL_PATH)
+        model = ModelCls.from_pretrained(
+            MODEL_PATH, torch_dtype=torch.bfloat16, device_map="cuda"
+        ).eval()
+        _model, _processor = model, processor
 
 
 def _image_from_data_url(url: str) -> Image.Image:
@@ -83,12 +89,12 @@ def _build_messages(messages: list[dict]) -> list[dict]:
 
 @app.get("/health")
 def health() -> dict:
-    return {"ok": True, "model": MODEL_PATH, "loaded": _model is not None}
+    return {"ok": True, "model": MODEL_PATH, "loaded": _model is not None and _processor is not None}
 
 
 @app.get("/v1/models")
 def models() -> dict:
-    return {"data": [{"id": "qwen2.5-vl-7b", "object": "model"}]}
+    return {"data": [{"id": MODEL_NAME, "object": "model"}]}
 
 
 @app.post("/v1/chat/completions")

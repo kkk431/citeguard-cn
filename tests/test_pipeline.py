@@ -347,7 +347,8 @@ def test_report_contains_health_profile(monkeypatch, isolated_project):
 
     health = report["health"]
     assert len(health["dimensions"]) == 5
-    assert 0 <= health["overall"] <= 100
+    assert health["overall"] is None
+    assert health["grade"] == "暂不评级"
     assert health["confidence"] < 1  # support cannot be judged without a judge key
     md = (isolated_project / "jobs" / "jobhealth" / "report.md").read_text(encoding="utf-8")
     assert "引用健康画像" in md

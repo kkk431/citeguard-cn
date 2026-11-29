@@ -108,6 +108,8 @@ class Issue:
 class ComplianceResult:
     score: int
     issues: list[Issue] = field(default_factory=list)
+    applicable: bool = True
+    standard: str = "gbt"
 
     @property
     def errors(self) -> int:
@@ -119,7 +121,9 @@ class ComplianceResult:
 
     def to_dict(self) -> dict:
         return {
-            "score": self.score,
+            "score": self.score if self.applicable else None,
+            "applicable": self.applicable,
+            "standard": self.standard,
             "errors": self.errors,
             "warnings": self.warnings,
             "issues": [i.to_dict() for i in self.issues],
@@ -380,8 +384,10 @@ def citation_consistency(refs: list[Reference], intext: list) -> dict:
     order = [n for n in sorted(first_pos, key=lambda n: first_pos[n]) if n in ref_set]
     # Count pair inversions: a later-numbered ref first cited before an earlier one.
     pairs = [(a, b) for i, a in enumerate(order) for b in order[i + 1 :] if b < a]
-    inversions = len(pairs)
-    examples = pairs[:3]
+    from .citation_style import assess_style
+    style = assess_style(refs)
+    inversions = len(pairs) if style["order_check_applicable"] else 0
+    examples = pairs[:3] if style["order_check_applicable"] else []
 
     return {
         "numeric_style": True,
@@ -391,13 +397,27 @@ def citation_consistency(refs: list[Reference], intext: list) -> dict:
         "uncited_numbers": uncited,
         "order_inversions": inversions,
         "order_examples": [list(p) for p in examples],
-        "note": "",
+        "order_check_applicable": style["order_check_applicable"],
+        "style": style["style"],
+        "note": "" if style["order_check_applicable"] else "当前格式不启用首次引用顺序检查。",
     }
+
+
+def _check_structure(ref: Reference, style: str) -> ComplianceResult:
+    required = {"title": ref.title, "authors": ref.authors}
+    if not ref.url:
+        required["year"] = ref.year
+    uncertain = [name for name, value in required.items() if not value]
+    if uncertain:
+        return ComplianceResult(0, [Issue("info", "parse", "字段尚未可靠解析：" + "、".join(uncertain), "对照原始题录核对，不按格式错误扣分")], applicable=False, standard=style)
+    return ComplianceResult(100, standard=style)
 
 
 def check_reference_list(refs: list[Reference]) -> list[ComplianceResult]:
     """Per-reference checks plus document-level consistency checks."""
-    results = [check_reference(ref) for ref in refs]
+    from .citation_style import assess_style
+    style = assess_style(refs)
+    results = [check_reference(ref) if style["gbt_rules_applicable"] else _check_structure(ref, style["style"]) if style["compliance_applicable"] else ComplianceResult(0, applicable=False, standard=style["style"]) for ref in refs]
 
     # Duplicate reference numbers confuse in-text citations.
     index_counts: dict[int, int] = {}
@@ -419,7 +439,7 @@ def check_reference_list(refs: list[Reference]) -> list[ComplianceResult]:
         if ref.index in duplicates:
             extra.append(Issue("warning", "index", f"参考文献序号 [{ref.index}] 重复", "检查正文引注与文献表编号"))
         sep = _page_sep(ref)
-        if sep and len(separators) > 1 and sep != dominant:
+        if style["gbt_rules_applicable"] and sep and len(separators) > 1 and sep != dominant:
             extra.append(
                 Issue(
                     "warning",
@@ -435,6 +455,7 @@ def check_reference_list(refs: list[Reference]) -> list[ComplianceResult]:
 
 
 def summarize(results: list[ComplianceResult]) -> dict:
+    results = [r for r in results if r.applicable]
     n = len(results)
     if n == 0:
         return {"count": 0, "avg_score": 0, "errors": 0, "warnings": 0, "clean": 0}

@@ -238,7 +238,7 @@ def test_verify_weak_title_match_is_unverified(monkeypatch, isolated_cache):
     assert "知网" in notes
 
 
-def test_verify_no_doi_partial_title_is_minor(monkeypatch, isolated_cache):
+def test_verify_no_doi_partial_title_is_unconfirmed(monkeypatch, isolated_cache):
     ref = _ref_without_doi(title="Metadata verification of references", venue="Journal")
     longer_title = "Metadata verification of references in Chinese journals"
     assert 0.78 <= mv.title_sim(ref.title, longer_title) < 0.90
@@ -252,8 +252,8 @@ def test_verify_no_doi_partial_title_is_minor(monkeypatch, isolated_cache):
 
     result = mv.verify_reference(ref)
 
-    assert result.status == "Minor"
-    assert result.mismatches == ["title"]
+    assert result.status == "Unverified"
+    assert result.mismatches == []
 
 
 def test_verify_uses_cache_on_second_call(monkeypatch, isolated_cache):

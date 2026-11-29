@@ -8,6 +8,7 @@ standard; the UI says so next to the number.
 """
 from __future__ import annotations
 
+import re
 from typing import Any
 
 # Weights are fixed and sum to 100 when every dimension is available.
@@ -20,18 +21,16 @@ WEIGHTS = {
 }
 
 LABELS = {
-    "authenticity": "真实性",
+    "authenticity": "题录一致性",
     "support": "支持度",
-    "relevance": "相关性",
+    "relevance": "引注使用率",
     "coverage": "覆盖度",
     "compliance": "规范性",
 }
 
-# Status -> score. Unverified and Unknown are caution states, not accusations:
-# they score lower because the citation still needs a human look, not because
-# it is presumed fake.
-AUTH_SCORE = {"Exact": 100, "Minor": 75, "Unverified": 35, "Unknown": 35, "Major": 0}
-SUPPORT_SCORE = {"support": 100, "partial": 60, "contradict": 0, "no_evidence": 15}
+# Incomplete verification and insufficient evidence are not negative findings.
+AUTH_SCORE = {"Exact": 100, "Minor": 75, "Major": 0}
+SUPPORT_SCORE = {"support": 100, "partial": 60, "contradict": 0}
 SUPPORT_LABEL = {
     "support": "支持",
     "partial": "部分支持",
@@ -71,29 +70,29 @@ def compute_health(report: dict) -> dict:
 
     # 1. Authenticity: weighted average over verification statuses.
     counts = {k: int(stats.get(k) or 0) for k in ("Exact", "Minor", "Unverified", "Unknown", "Major")}
-    if total:
-        weighted = sum(counts[k] * AUTH_SCORE[k] for k in AUTH_SCORE)
-        auth = weighted / total
-        note = ""
-        unresolved = counts["Unverified"] + counts["Unknown"]
-        if unresolved and unresolved / total >= 0.5:
-            note = "半数以上条目未找到或未完成核验：先看数据源是否可用，不等于文献造假"
-        dims.append(_dimension("authenticity", auth, counts, note))
-    else:
-        dims.append(_dimension("authenticity", None, counts))
+    resolved = counts["Exact"] + counts["Minor"] + counts["Major"]
+    auth = (counts["Exact"] * 100 + counts["Minor"] * 75) / resolved if resolved else None
+    note = f"仅评价已完成核验的 {resolved}/{total} 条；未找到和来源失败不计为论文扣分。"
+    dims.append(_dimension("authenticity", auth, {**counts, "checked": resolved, "total": total}, note))
 
     # 2. Support: only judged references count; not_checked is not a failure.
     support = stats.get("support") or {}
     support_counts = {k: int(support.get(k) or 0) for k in ("support", "partial", "contradict", "no_evidence", "not_checked")}
-    checked = sum(v for k, v in support_counts.items() if k != "not_checked")
+    judgments = [item.get("support") for item in refs if isinstance(item.get("support"), dict)]
+    if judgments:
+        for label in ("support", "partial", "contradict"):
+            support_counts[label] = sum(1 for result in judgments if result.get("label") == label and result.get("evidence")
+                                         and (result.get("grounding") or {}).get("quote_found") is not False
+                                         and not result.get("low_confidence"))
+    checked = sum(support_counts[k] for k in ("support", "partial", "contradict"))
     if checked:
-        sup = sum(support_counts[k] * SUPPORT_SCORE[k] for k in SUPPORT_SCORE) / checked
+        sup = sum(support_counts[k] * SUPPORT_SCORE[k] for k in ("support", "partial", "contradict")) / checked
         dims.append(
             _dimension(
                 "support",
                 sup,
                 {"checked": checked, "total": total, **support_counts},
-                "" if checked >= total * 0.8 else f"仅 {checked}/{total} 条有摘要可判，支持度只代表这部分",
+                "" if checked >= total * 0.8 else f"仅 {checked}/{total} 条获得可评分的证据结论；证据不足不按错误扣分",
             )
         )
     else:
@@ -148,6 +147,13 @@ def compute_health(report: dict) -> dict:
     else:
         dims.append(_dimension("compliance", None, {}))
 
+    style = report.get("citation_style") or {}
+    if style.get("compliance_applicable") is False:
+        dims[-1] = _dimension("compliance", None, {"style": style.get("style")}, style.get("note", "当前格式不适用本次格式评分"))
+    elif style.get("style") not in (None, "gbt"):
+        dims[-1]["label"] = "题录结构完整性"
+        dims[-1]["detail"]["style"] = style["style"]
+        dims[-1]["note"] = "仅检查该格式的结构与可核对字段，不等同于出版社模板认证。"
     available = [d for d in dims if d["available"]]
     weight_sum = sum(d["weight"] for d in available)
     overall = (
@@ -155,13 +161,32 @@ def compute_health(report: dict) -> dict:
     )
     confidence = round(weight_sum / 100, 2)
 
+    reasons = []
+    if not total:
+        reasons.append("没有可评价的参考文献")
+    if style.get("style") == "unknown":
+        reasons.append("引用格式尚未可靠识别，需确认适用规则")
+    if total and resolved / total < .8:
+        reasons.append(f"题录核验完成度不足 80%（{resolved}/{total}）")
+    eligible = sum(1 for item in refs if (item.get("support") or {}).get("claim")) or total
+    if not checked or checked / max(eligible, 1) < .8:
+        reasons.append(f"可评分的引用证据结论不足 80%（{checked}/{eligible}）")
+    readable = sum(1 for item in refs if "parsed" not in item or re.search(r"[A-Za-z\u4e00-\u9fff]", (item.get("parsed") or {}).get("title", "")))
+    if total and readable / total < .8:
+        reasons.append("题名解析完整度不足 80%，需要重新解析或人工核对")
     return {
-        "overall": round(overall, 1),
-        "grade": _grade(overall),
+        "version": 2,
+        "status": "insufficient_evidence" if reasons else "scored",
+        "rating_reasons": reasons,
+        "verification_coverage": round(resolved / total, 4) if total else 0,
+        "support_coverage": round(checked / max(eligible, 1), 4),
+        "evaluation_weight_coverage": confidence,
+        "overall": None if reasons else round(overall, 1),
+        "grade": "暂不评级" if reasons else _grade(overall),
         "confidence": confidence,
         "dimensions": dims,
         "top_fixes": _top_fixes(report, counts, support_counts, consistency),
-        "disclaimer": "规则加权分（真实性25/支持度25/相关性20/覆盖15/规范性15），未检测的维度不计入；不是期刊或评审标准。",
+        "disclaimer": "仅对已取得可靠结果的部分给出分项分数；检索失败与证据不足不计为论文错误。题录核验及可评分证据结论覆盖均达到80%，且解析质量足够时才生成综合分。未检测或不适用的维度不计入；不是论文质量或会议录用标准。",
     }
 
 
@@ -211,14 +236,14 @@ def _top_fixes(report: dict, counts: dict, support: dict, consistency: dict) -> 
             {
                 "severity": "low",
                 "title": f"{len(uncited)} 条参考文献没在正文里被引用",
-                "detail": "可能是凑数文献或引注漏标，建议逐条确认。",
+                "detail": "在已解析的正文和附录中未定位到引注；先核对提取范围和引用标记。",
             }
         )
     fields: dict[str, int] = {}
     for item in refs:
         comp = item.get("compliance") or {}
         for issue in comp.get("issues") or []:
-            if issue.get("level") == "info":
+            if comp.get("applicable") is False or issue.get("level") == "info":
                 continue
             field = issue.get("field") or "其他"
             fields[field] = fields.get(field, 0) + 1
