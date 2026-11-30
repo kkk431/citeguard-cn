@@ -26,10 +26,10 @@
     </a>
     <nav class="l-links" aria-label="首页导航">
       <a href="#why">产品</a>
-      <a href="#evaluation">实验评测</a>
-      <a href="#architecture">方法架构</a>
-      <a href="#examples">案例展示</a>
       <a href="#how">工作流</a>
+      <a href="#architecture">方法架构</a>
+      <a href="#evaluation">实验评测</a>
+      <a href="#examples">案例展示</a>
       <a href="#open">开源与边界</a>
     </nav>
     <span class="spacer"></span>
@@ -212,6 +212,34 @@
     </div>
   </section>
 
+  <section class="block tight" id="project-showcase">
+    <div class="wrap">
+      <div class="sec-head reveal">
+        <div class="sec-tag">Design, evidence &amp; open resources</div>
+        <h2>从方法设计，到实验验证。</h2>
+        <p>项目架构、评测记录、开源资源和案例集中在这里。展开查看完整资料，也可以直接进入工作台开始核验。</p>
+      </div>
+      <details class="showcase-fold reveal" id="architecture">
+        <summary><span class="showcase-index">01</span><span><b>方法架构与开源资源</b><small>处理流程、自研模块、外部资源与许可</small></span><span class="showcase-plus" aria-hidden="true">＋</span></summary>
+        <div class="showcase-content">{% include "_showcase_about.html" %}</div>
+      </details>
+      <details class="showcase-fold reveal" id="evaluation">
+        <summary><span class="showcase-index">02</span><span><b>实验评测与成果记录</b><small>CiteBench、支持度、人工盲标、视觉模型与真实论文实验</small></span><span class="showcase-plus" aria-hidden="true">＋</span></summary>
+        <div class="showcase-content">
+          <p class="showcase-chart-status" id="showcase-chart-status" role="status"></p>
+          {% include "_showcase_benchmark.html" %}
+        </div>
+      </details>
+      <details class="showcase-fold reveal" id="examples">
+        <summary><span class="showcase-index">03</span><span><b>案例展示与功能演示</b><small>证据地图示例、图表核验与操作入口</small></span><span class="showcase-plus" aria-hidden="true">＋</span></summary>
+        <div class="showcase-content showcase-examples">
+          <article class="panel-l"><h3>CiteMap 证据地图示例</h3><p>固定示例覆盖 4 个主题，每个主题收录 12–15 篇论文，共 54 篇论文、40 条人工示例；可查看断言、支持或反驳的证据、研究方法与样本，以及证据缺口。</p><p class="note">支持按主题或 DOI 检索生成新地图；另有 105 格「断言 × 论文」核对网格。人工示例与机器候选分层展示，机器层标记 verified=false，需人工核对，不能当作全量结论或人工金标准。</p><a class="btn-l ghost" href="/citemap">打开证据地图 →</a></article>
+          <article class="panel-l"><h3>图表与结论核验</h3><p>输入图表和对应结论，检查趋势、方向与数值表述。下方是可用于试用的演示图。</p><div class="showcase-demo-images"><img src="/static/img/figure_demo_line.png" alt="趋势折线图演示素材" loading="lazy"><img src="/static/img/figure_demo_bar.png" alt="类别柱状图演示素材" loading="lazy"></div><a class="btn-l ghost" href="/figure">打开图表核验 →</a></article>
+        </div>
+      </details>
+    </div>
+  </section>
+
   <!-- ===================== open ===================== -->
   <section class="block tight" id="open">
     <div class="wrap">
@@ -251,34 +279,6 @@
     </div>
   </section>
 
-  <section class="block tight" id="project-showcase">
-    <div class="wrap">
-      <div class="sec-head reveal">
-        <div class="sec-tag">Design, evidence &amp; open resources</div>
-        <h2>从方法设计，到实验验证。</h2>
-        <p>项目架构、评测记录、开源资源和案例集中在这里。展开查看完整资料，也可以直接进入工作台开始核验。</p>
-      </div>
-      <details class="showcase-fold reveal" id="architecture">
-        <summary><span class="showcase-index">01</span><span><b>方法架构与开源资源</b><small>处理流程、自研模块、外部资源与许可</small></span><span class="showcase-plus" aria-hidden="true">＋</span></summary>
-        <div class="showcase-content">{% include "_showcase_about.html" %}</div>
-      </details>
-      <details class="showcase-fold reveal" id="evaluation">
-        <summary><span class="showcase-index">02</span><span><b>实验评测与成果记录</b><small>CiteBench、支持度、人工盲标、视觉模型与真实论文实验</small></span><span class="showcase-plus" aria-hidden="true">＋</span></summary>
-        <div class="showcase-content">
-          <p class="showcase-chart-status" id="showcase-chart-status" role="status"></p>
-          {% include "_showcase_benchmark.html" %}
-        </div>
-      </details>
-      <details class="showcase-fold reveal" id="examples">
-        <summary><span class="showcase-index">03</span><span><b>案例展示与功能演示</b><small>证据地图示例、图表核验与操作入口</small></span><span class="showcase-plus" aria-hidden="true">＋</span></summary>
-        <div class="showcase-content showcase-examples">
-          <article class="panel-l"><h3>CiteMap 证据地图示例</h3><p>固定示例覆盖 4 个主题，包含 40 条人工示例；可查看论文、断言、证据及其关系，并使用核对模式逐项检查。</p><p class="note">示例与机器生成结果分层展示，机器结果需人工核对，不能当作人工金标准。</p><a class="btn-l ghost" href="/citemap">打开证据地图 →</a></article>
-          <article class="panel-l"><h3>图表与结论核验</h3><p>输入图表和对应结论，检查趋势、方向与数值表述。下方是可用于试用的演示图。</p><div class="showcase-demo-images"><img src="/static/img/figure_demo_line.png" alt="趋势折线图演示素材" loading="lazy"><img src="/static/img/figure_demo_bar.png" alt="类别柱状图演示素材" loading="lazy"></div><a class="btn-l ghost" href="/figure">打开图表核验 →</a></article>
-        </div>
-      </details>
-    </div>
-  </section>
-
   <!-- ===================== final cta ===================== -->
   <section class="final">
     <div class="wrap">
@@ -310,8 +310,9 @@
       </div>
       <nav class="foot-links" aria-label="页脚导航">
         <a href="/workspace">工作台</a>
-        <a href="#evaluation">评测</a>
-        <a href="#architecture">方法与边界</a>
+        <a href="#architecture">方法架构</a>
+        <a href="#evaluation">实验评测</a>
+        <a href="#open">开源与边界</a>
         <a href="https://github.com/kkk431/citeguard-cn" target="_blank" rel="noopener">GitHub ↗</a>
       </nav>
     </div>
