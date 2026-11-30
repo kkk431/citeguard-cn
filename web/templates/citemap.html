@@ -2,11 +2,12 @@
 {% block title %}CiteMap · 证据地图 · 引证卫士 CiteGuard{% endblock %}
 {% block content %}
 <link rel="stylesheet" href="/static/css/citemap.css?v={{ request.app.version }}-gen">
-<link rel="stylesheet" href="/static/css/citemap_graph.css?v={{ request.app.version }}">
+<link rel="stylesheet" href="/static/css/citemap_graph.css?v={{ request.app.version }}-light-2">
 {% set section_tabs = [
   ('figure', '/figure', '图表核验', '图中结论是否成立'),
   ('compare', '/compare', '多篇对比', '横向看几篇论文'),
   ('discover', '/discover', '文献发现', '按主题找候选'),
+  ('paper_graph', '/paper-graph', '论文图谱', '围绕一篇论文探索'),
   ('citemap', '/citemap', 'CiteMap', '证据地图'),
   ('live', '/live', 'Live 单句核验', '划一句查摘要')
 ] %}
@@ -22,16 +23,9 @@
     <div class="ctm-kicker">CiteMap · 证据地图</div>
     <h1 class="ctm-title">CiteMap · 证据地图</h1>
     <p class="ctm-lede">
-      把「某篇论文支持还是反驳了哪条断言」摊开给你看：先列断言，再放带立场的证据、方法与样本，
-      最后标出证据缺口。固定示例是 4 个主题 × 12–15 篇开放获取论文；也可以输入主题现场检索，
-      生成机器证据地图。<strong>机器层未人审</strong>，不是全量结论。
+      输入研究主题或指定 DOI，检索论文并查看断言、证据及缺口。也可以选择下方示例主题，熟悉地图操作。
+      <strong>机器生成的证据需人工核对。</strong>
     </p>
-    <div class="ctm-hero-chips" aria-label="数据规模">
-      <span class="ctm-chip">固定示例 4 个主题</span>
-      <span class="ctm-chip">可生成新主题</span>
-      <span class="ctm-chip">40 条人工示例</span>
-      <span class="ctm-chip">机器层 verified=false</span>
-    </div>
 
     <form class="ctm-generate" id="ctm-generate-form">
       <label for="ctm-generate-topic">生成一个主题地图</label>
@@ -101,7 +95,7 @@
                   data-topic-id="{{ topic.topic_id }}" aria-pressed="{{ 'true' if initial_topic == topic.topic_id else 'false' }}">{{ topic.name_zh or topic.name_en or topic.topic_id }}</button>
           {% endfor %}
         </div>
-        <button type="button" class="btn btn-ghost" id="ctm-verify-toggle" aria-pressed="false">核对模式（105 格）</button>
+        <button type="button" class="btn btn-ghost" id="ctm-verify-toggle" aria-pressed="false">核对模式</button>
         <button type="button" class="btn btn-ghost" id="ctm-graph-toggle" aria-pressed="false">证据图</button>
         <label class="ctm-gate-high"><input type="checkbox" id="ctm-gate-high" aria-label="只看高置信机器候选（置信度≥0.9）"> <span>只看高置信机器候选（≥0.9）</span></label>
         <button type="button" class="btn btn-ghost ctm-fulltext-toggle" id="ctm-fulltext-toggle" aria-pressed="false">仅全文证据</button>

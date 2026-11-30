@@ -503,6 +503,12 @@ def strip_repeated_lines(text: str, min_repeats: int = 3, max_len: int = 60) -> 
         if not key:
             kept.append(line)
             continue
+        # Repeated bibliography tails are content, not page furniture:
+        # '(2024) 4', 'preprint arXiv:...', and section delimiters must survive.
+        protected = re.match(r"^(?:\((?:19|20)\d{2}\)|(?:arXiv\s+)?preprint\b|arXiv\s*[:：]\s*\d|\[\s*\d{1,3}\s*\])", key, re.I)
+        if protected or key.lower().rstrip("：:") in _REF_HEADINGS or _TYPE_MARK_RE.search(key):
+            kept.append(line)
+            continue
         template = re.sub(r"\d+", "#", key)
         repeated_exact = exact.get(key, 0) >= min_repeats
         repeated_template = (
@@ -543,20 +549,20 @@ def _page_text(page) -> str:
     cropped and read separately.
     """
     try:
-        words = page.extract_words(keep_blank_chars=False)
+        words = page.extract_words(keep_blank_chars=False, x_tolerance=1)
     except Exception:
-        return page.extract_text() or ""
+        return page.extract_text(x_tolerance=1) or ""
     if not words:
-        return page.extract_text() or ""
+        return page.extract_text(x_tolerance=1) or ""
     mid = page.width / 2.0
     left = [w for w in words if w["x1"] <= mid + 4]
     right = [w for w in words if w["x0"] >= mid - 4]
     crossing = len(words) - len(left) - len(right)
     if len(left) >= 40 and len(right) >= 40 and crossing <= max(2, 0.01 * len(words)):
-        left_text = page.crop((0, 0, mid, page.height)).extract_text() or ""
-        right_text = page.crop((mid, 0, page.width, page.height)).extract_text() or ""
+        left_text = page.crop((0, 0, mid, page.height)).extract_text(x_tolerance=1) or ""
+        right_text = page.crop((mid, 0, page.width, page.height)).extract_text(x_tolerance=1) or ""
         return left_text + "\n" + right_text
-    return page.extract_text() or ""
+    return page.extract_text(x_tolerance=1) or ""
 
 
 def _long_ascii_runs(text: str) -> int:
@@ -663,9 +669,9 @@ def _trim_reference_appendix(rest: list[str]) -> list[str]:
     section headings (``A`` + ``Related Work``) and prose then look like
     reference entries and corrupt the split.
     """
-    if len(rest) < 10:
+    if len(rest) < 2:
         return rest
-    floor = max(5, len(rest) // 5)
+    floor = min(5, max(1, len(rest) // 5))
     for i in range(floor, len(rest)):
         s = rest[i].strip()
         back_matter = s.lower().rstrip(":.").strip()
@@ -687,7 +693,7 @@ def _trim_reference_appendix(rest: list[str]) -> list[str]:
         } or back_matter in {"附录", "补充材料"}:
             return rest[:i]
         heading_like = _APPENDIX_LETTER_RE.match(s) or (
-            re.match(r"^[A-H]\.\s+[A-Z][A-Za-z].{2,60}$", s)
+            re.match(r"^[A-H]\.?\s+(?:Detailed|Additional|Experimental|Implementation|Supplementary|Related|Proof|Training|Evaluation|Model|More|Data|Ablation|Limitations)\b.{0,65}$", s)
             and not re.search(r"[,\uff0c]|\b(?:19|20)\d{2}\b", s)
             and len(s) <= 72
         )
@@ -758,5 +764,6 @@ def split_references(text: str) -> tuple[str, str]:
     else:
         chosen = candidates[-1]
     index, rest = chosen
-    rest = _trim_reference_appendix(rest)
-    return "\n".join(lines[:index]), "\n".join(rest)
+    trimmed = _trim_reference_appendix(rest)
+    appendix = rest[len(trimmed):]
+    return "\n".join(lines[:index] + ([""] + appendix if appendix else [])), "\n".join(trimmed)

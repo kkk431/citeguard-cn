@@ -1,15 +1,8 @@
 {% extends "base.html" %}
 {% block title %}模型设置 · 引证卫士 CiteGuard{% endblock %}
 {% block content %}
-{% set section_tabs = [
-  ('about', '/about', '关于', '方法与边界'),
-  ('benchmark', '/benchmark', '评测', '可复核的数字'),
-  ('models', '/settings/models', '模型', '本地或托管判官')
-] %}
-{% set section_tab = 'models' %}
-{% include "_section_tabs.html" %}
 <section class="wrap" style="padding:32px 0 8px">
-  <h1 class="serif" style="font-size:34px;font-weight:600;margin:6px 0">判定模型</h1>
+  <h1 class="serif" style="font-size:34px;font-weight:600;margin:6px 0">模型与接口</h1>
   <p class="lede" style="max-width:78ch">
     支持度判定默认走云端 DeepSeek，也可以切到本地开源模型或 LoRA adapter；切换即时生效。
   </p>
@@ -20,9 +13,58 @@
 </section>
 
 <section class="wrap section">
-  <div class="section-head"><h2>可选模型</h2><span class="hint">只登记地址与名称，不存 API Key</span></div>
+  <div class="panel" style="max-width:850px">
+    <h2>配置我的 API</h2>
+    <p class="hint">支持 DeepSeek 及 OpenAI 兼容接口，用于引用支持度判定和题名辅助提取。保存后立即生效，重启后仍可使用。</p>
+    <form id="api-connection-form" autocomplete="off">
+      <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:16px;margin:16px 0">
+        <label>接口地址（Base URL）<input id="api-base-url" type="url" required placeholder="https://api.deepseek.com/v1" style="display:block;width:100%;box-sizing:border-box;margin-top:6px"></label>
+        <label>模型名称<input id="api-model" type="text" required placeholder="deepseek-chat" style="display:block;width:100%;box-sizing:border-box;margin-top:6px"></label>
+      </div>
+      <label>API Key<input id="api-key" type="password" autocomplete="new-password" spellcheck="false" placeholder="输入密钥；留空保留同地址已保存的密钥" style="display:block;width:100%;box-sizing:border-box;margin:6px 0"></label>
+      <p class="hint">密钥保存在后端本机，Windows 使用当前用户加密；浏览器不保存、不回显。更换接口地址时请重新填写密钥。</p>
+      <div style="display:flex;flex-wrap:wrap;gap:10px;margin-top:16px">
+        <button class="btn btn-primary" id="api-save" type="submit">保存并启用</button>
+        <button class="btn" id="api-test" type="button">测试实际调用</button>
+        <button class="btn" id="api-clear" type="button">清除已保存密钥</button>
+      </div>
+      <p id="api-result" role="status" aria-live="polite" class="hint" style="margin-top:12px"></p>
+    </form>
+  </div>
+</section>
+
+<section class="wrap section" id="vision-settings">
+  <div class="panel" style="max-width:850px">
+    <div class="section-head"><h2>Qwen 视觉模型</h2><span id="vision-state" class="hint" role="status">读取中…</span></div>
+    <p class="hint">用于读取图表并核对结论，独立于上方文本模型。服务器模型服务和 SSH 转发需保持运行；首次图片请求可能需要加载模型。</p>
+    <form id="vision-connection-form" autocomplete="off">
+      <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:16px;margin:16px 0">
+        <label>视觉接口地址（Base URL）<input id="vision-base" type="url" required placeholder="http://127.0.0.1:18099/v1" style="display:block;width:100%;box-sizing:border-box;margin-top:6px"></label>
+        <label>服务中的模型名称<input id="vision-model" type="text" required list="vision-model-options" style="display:block;width:100%;box-sizing:border-box;margin-top:6px"><datalist id="vision-model-options"><option value="qwen3-vl-8b"><option value="qwen2.5-vl-7b"></datalist></label>
+        <label>请求超时（秒）<input id="vision-timeout" type="number" required min="15" max="300" value="120" style="display:block;width:100%;box-sizing:border-box;margin-top:6px"></label>
+      </div>
+      <label>视觉 API Key（可选）<input id="vision-key" type="password" autocomplete="new-password" spellcheck="false" placeholder="自建服务无鉴权可留空；留空保留同地址已保存密钥" style="display:block;width:100%;box-sizing:border-box;margin:6px 0"></label>
+      <p class="hint">保存到后端本机；Windows 下密钥加密保存。密钥不会回显，也不会复用文本模型的密钥。</p>
+      <div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:16px">
+        <button class="btn btn-primary" id="vision-save" type="submit">保存并启用</button>
+        <button class="btn" id="vision-test" type="button">测试图片调用</button>
+        <button class="btn" id="vision-preset" type="button">填入 SSH 转发配置</button>
+        <button class="btn" id="vision-disable" type="button">停用视觉模型</button>
+        <button class="btn" id="vision-clear" type="button">清除视觉密钥</button>
+        <a class="btn" href="/figure">前往图表核验 →</a>
+      </div>
+      <p id="vision-result" role="status" aria-live="polite" class="hint" style="margin-top:12px"></p>
+    </form>
+  </div>
+</section>
+
+<section class="wrap section">
+  <div class="section-head"><h2>可选文本模型</h2><span class="hint">只登记地址与名称，不存 API Key</span></div>
   <div class="stat-grid" id="judge-grid" aria-live="polite"></div>
 </section>
 
-<script src="/static/js/settings_models.js?v={{ request.app.version }}"></script>
+{% include "_runtime_status.html" %}
+
+<script src="/static/js/settings_models.js?v={{ request.app.version }}-api-3"></script>
+<script src="/static/js/vision_settings.js?v=1"></script>
 {% endblock %}

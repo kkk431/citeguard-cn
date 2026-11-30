@@ -199,5 +199,5 @@ def test_report_contains_formatted_reference_list():
 def test_empty_reference_list_report():
     report = build_report("empty.txt", "", [], [], [], [])
     assert report["stats"]["total"] == 0
-    assert report["stats"]["risk_index"] == 0.0
+    assert report["stats"]["risk_index"] is None
     assert report["references"] == []

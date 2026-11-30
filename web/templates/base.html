@@ -6,7 +6,7 @@
   <title>{% block title %}引证卫士 CiteGuard · 中文论文引文体检{% endblock %}</title>
   <meta name="description" content="中文论文引文体检：真实性核验、引用支持度、GB/T 7714-2025 合规检查、图表结论核验。">
   <link rel="stylesheet" href="/static/css/app.css?v={{ request.app.version }}">
-  <link rel="stylesheet" href="/static/css/refresh.css?v={{ request.app.version }}">
+  <link rel="stylesheet" href="/static/css/refresh.css?v={{ request.app.version }}-showcase-1">
     <link rel="icon" type="image/svg+xml" href="/static/img/favicon.svg">
 </head>
 <body>
@@ -33,8 +33,8 @@
     ('workspace', '/workspace', '工作台', '上传 · 快速判定 · 批量', 'home', ['home', 'support', 'batch']),
     ('reports', '/history', '报告', '历史 · 报告 · 聚合', 'history', ['history', 'report', 'aggregate']),
     ('library', '/library', '题录库', '本地中文元数据', 'library', ['library']),
-    ('tools', '/figure', '工具', '图表 · 对比 · 发现 · 地图 · Live', 'figure', ['figure', 'compare', 'discover', 'citemap', 'live']),
-    ('about', '/about', '关于', '评测 · 模型 · 边界', 'about', ['about', 'benchmark', 'settings'])
+    ('tools', '/figure', '工具', '图表 · 对比 · 发现 · 图谱 · Live', 'figure', ['figure', 'compare', 'discover', 'citemap', 'live', 'paper_graph']),
+    ('settings', '/settings/models', '设置', 'API · 模型 · 运行状态', 'settings', ['settings'])
   ] %}
   {% set current = namespace(title='工作台', sub='上传论文，逐条核验') %}
   {% for key, href, label, sub, icon, members in sections %}
@@ -53,7 +53,6 @@
 
     <nav class="rail-nav" aria-label="主导航">
       {% for key, href, label, sub, icon, members in sections %}
-      {% if key == 'tools' %}<div class="rail-sep"></div>{% endif %}
       <a href="{{ href }}" class="rail-link{% if active in members %} on{% endif %}" aria-label="{{ label }}"{% if active in members %} aria-current="page"{% endif %}>
         <span class="rail-ico" aria-hidden="true"><svg><use href="#ico-{{ icon }}"/></svg></span>
         <span class="rail-txt">{{ label }}<small>{{ sub }}</small></span>
@@ -63,7 +62,7 @@
 
     <div class="rail-foot">
       <span class="dot"></span>
-      <span>数据仅留本机</span>
+      <a href="/" aria-label="返回项目展示首页">返回项目首页 ↗</a>
     </div>
   </aside>
   <div class="rail-backdrop" id="rail-backdrop" hidden></div>
@@ -113,7 +112,7 @@
 
   <div id="toast" class="toast" role="status" aria-live="polite" aria-atomic="true"></div>
   <script src="/static/js/errors.js?v={{ request.app.version }}"></script>
-  <script src="/static/js/app.js?v={{ request.app.version }}"></script>
+  <script src="/static/js/app.js?v={{ request.app.version }}-showcase-2"></script>
   <script src="/static/js/pager.js?v={{ request.app.version }}"></script>
   <script src="/static/js/refresh.js?v={{ request.app.version }}"></script>
   {% block scripts %}{% endblock %}

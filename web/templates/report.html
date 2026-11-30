@@ -12,7 +12,7 @@
 
       <div class="score-row">
         <div>
-          <div class="mono-sm">新国标合规均分</div>
+          <div class="mono-sm" id="compliance-label">适用规则检查均分</div>
           <div id="compliance" class="score">—</div>
         </div>
         <div class="risk-mini">
@@ -26,6 +26,7 @@
 
       <div class="rail-library hidden" id="library-summary"></div>
 
+      <a class="btn btn-ghost btn-sm" href="/paper-graph?job={{ job.id }}">打开论文图谱</a>
       <a class="btn btn-primary btn-sm rail-again" href="/workspace">再测一篇</a>
     </div>
   </aside>
@@ -40,7 +41,7 @@
           <div class="progress"><i id="loading-bar" style="width:0%"></i></div>
         </div>
       </div>
-      <div class="mono-sm" style="margin-top:14px">正在解析引文、核验 OpenAlex / Crossref / arXiv，并检查 GB/T 7714-2025 字段。第一次分析可能需要几分钟。</div>
+      <div class="mono-sm" style="margin-top:14px">正在解析引文、核验 OpenAlex / Crossref / arXiv，并按识别的引用格式选择检查规则。第一次分析可能需要几分钟。</div>
     </div>
 
     <div id="report-content" class="{% if not report %}hidden{% endif %}">
@@ -93,6 +94,7 @@
           <button class="tab" type="button" role="tab" aria-selected="false" data-summary-tab="refs">逐条结果</button>
         </div>
         <div class="inline-note hidden" id="input-meta"></div>
+        <div class="inline-note" id="citation-style"></div>
         <div class="tab-pane" id="pane-overview">
           <div class="verdict" id="verdict" aria-live="polite"></div>
           <div id="retraction-banner" class="retraction-panel hidden"></div>
@@ -337,4 +339,4 @@
 {% endblock %}
 {% block scripts %}<script src="/static/vendor/echarts.min.js"></script>
 <script src="/static/js/charts.js?v={{ request.app.version }}"></script>
-<script src="/static/js/report.js?v={{ request.app.version }}"></script>{% endblock %}
+<script src="/static/js/report.js?v={{ request.app.version }}-scoring-2"></script>{% endblock %}

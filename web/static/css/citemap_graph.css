@@ -591,3 +591,29 @@
     transition: none;
   }
 }
+
+/* Match the page theme for the evidence map and its details. */
+body.theme-light .ctm-graph-stage { background: #fafcfd; }
+body.theme-light .ctm-node-box { fill: #ffffff; stroke: #cad8df; }
+body.theme-light .ctm-node:hover .ctm-node-box,
+body.theme-light .ctm-node:focus-visible .ctm-node-box,
+body.theme-light .ctm-node.is-active .ctm-node-box { fill: #e8f4ef; stroke: #08785f; }
+body.theme-light .ctm-node--claim .ctm-node-text,
+body.theme-light .ctm-node--paper .ctm-node-text { fill: #243c43; }
+body.theme-light .ctm-graph-col,
+body.theme-light .ctm-node-meta { fill: #637b85; }
+body.theme-light .ctm-node-dot { fill: #258ba4; stroke: #ffffff; }
+body.theme-light .ctm-node:hover .ctm-node-dot,
+body.theme-light .ctm-node.is-active .ctm-node-dot { fill: #08785f; }
+body.theme-light .ctm-edge--fulltext { stroke: #08785f; }
+body.theme-light .ctm-edge--abstract { stroke: #ad700c; }
+body.theme-light .ctm-graph-detail { background: #ffffff; }
+body.theme-light .ctm-graph-detail-title { color: var(--ink); }
+body.theme-light .ctm-graph-detail-meta { color: var(--muted); }
+body.theme-light .ctm-graph-doi { color: #076c85; }
+body.theme-light .ctm-graph-detail-close {
+  background: #f4f6f8; color: #475569; border-color: #dfe5eb;
+}
+body.theme-light .ctm-graph-detail-close:hover { background: #eaf0f5; color: #334155; border-color: #c1cdd8; }
+body.theme-light .ctm-graph-key--fulltext::before { border-top-color: #08785f; }
+body.theme-light .ctm-graph-key--abstract::before { border-top-color: #ad700c; }

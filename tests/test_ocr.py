@@ -33,7 +33,9 @@ def _make_scanned_pdf(path):
         pytest.skip("no CJK font available")
     image = Image.new("RGB", (1600, 1754), "white")
     draw = ImageDraw.Draw(image)
-    font = ImageFont.truetype(font_path, 44)
+    # Keep long reference lines comfortably within the rendered scan so OCR
+    # detector versions do not discard the second line as an oversized box.
+    font = ImageFont.truetype(font_path, 36)
     lines = [
         "参考文献",
         "[1] 张三. 论引文核验的可验证性[J]. 计算机学报, 2020, 43(5): 1-10.",

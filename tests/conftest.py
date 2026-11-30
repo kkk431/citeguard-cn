@@ -31,6 +31,9 @@ def offline_environment(monkeypatch):
 
     monkeypatch.setattr(config, "DEEPSEEK_API_KEY", "")
     monkeypatch.setattr(config, "API_SLEEP", 0.0)
+    # Existing unit tests must not start downloading papers. Fulltext tests
+    # explicitly enable this feature and substitute a controlled transport.
+    monkeypatch.setattr(config, "SUPPORT_FULLTEXT", False)
     monkeypatch.delenv("DEEPSEEK_API_KEY", raising=False)
     yield
 

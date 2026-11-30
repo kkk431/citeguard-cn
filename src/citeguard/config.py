@@ -46,6 +46,7 @@ VERIFY_WORKERS = int(os.environ.get("CITEGUARD_VERIFY_WORKERS", "4"))
 # default cap on how many references get an LLM support verdict.
 SUPPORT_MAX_REFS = int(os.environ.get("CITEGUARD_SUPPORT_MAX_REFS", "30"))
 SUPPORT_MAX_REFS_LIMIT = 200
+SUPPORT_FULLTEXT = os.environ.get("CITEGUARD_SUPPORT_FULLTEXT", "1").lower() not in {"0", "false", "off"}
 # Concurrent judge calls (the judge is I/O bound). Kept small so a hosted API
 # or a single local model server is not overwhelmed; clamped to 1..8.
 try:

@@ -28,11 +28,12 @@ ROOT = BASE.parent                               # citeguard
 sys.path.insert(0, str(ROOT / "src"))
 
 from fastapi import Body, FastAPI, File, Form, HTTPException, Request, Response, UploadFile  # noqa: E402
-from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, StreamingResponse  # noqa: E402
+from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, RedirectResponse, StreamingResponse  # noqa: E402
 from fastapi.staticfiles import StaticFiles  # noqa: E402
 from fastapi.templating import Jinja2Templates  # noqa: E402
 from pydantic import BaseModel  # noqa: E402
 
+from citeguard.download_names import download_name, attachment_header
 from citeguard import aggregate as aggregate_mod  # noqa: E402
 from citeguard import compare  # noqa: E402
 from citeguard import config  # noqa: E402
@@ -274,7 +275,7 @@ def _compare_reports(a: dict, b: dict) -> dict:
 @app.get("/", response_class=HTMLResponse)
 def landing(request: Request):
     """Marketing landing page; the functional workspace lives at /workspace."""
-    return templates.TemplateResponse(request, "landing.html", {"active": "landing"})
+    return templates.TemplateResponse(request, "landing.html", {**_benchmark_context(), "status": [], "active": "landing"})
 
 
 @app.get("/workspace", response_class=HTMLResponse)
@@ -951,7 +952,7 @@ def library_export(format: str = "bibtex"):
     return Response(
         content=content.encode("utf-8"),
         media_type=media,
-        headers={"Content-Disposition": f'attachment; filename="citeguard-library.{ext}"'},
+        headers={"Content-Disposition": attachment_header(download_name("本地题录库", "文献题录", ext))},
     )
 
 
@@ -1241,7 +1242,7 @@ def aggregate_csv(ids: str = ""):
     return Response(
         content="\ufeff" + body,
         media_type="text/csv; charset=utf-8",
-        headers={"Content-Disposition": 'attachment; filename="citeguard-aggregate.csv"'},
+        headers={"Content-Disposition": attachment_header(download_name("论文批量核验", "汇总明细", "csv"))},
     )
 
 
@@ -1626,6 +1627,14 @@ def report_page_text(job_id: str, page: int):
     }
 
 
+def _export_name(job_id: str, kind: str, extension: str) -> str:
+    from citeguard.download_names import download_name
+    job = manager.get(job_id) or {}
+    report = _load_report(job_id) or {}
+    source = job.get("filename") or report.get("input") or (report.get("paper") or {}).get("title") or "论文"
+    return download_name(source, kind, extension, job_id, report.get("generated_at") or job.get("created_at") or "")
+
+
 @app.get("/api/report/{job_id}/export")
 def export_report(job_id: str, format: str = "html"):
     if format == "csv":
@@ -1633,11 +1642,11 @@ def export_report(job_id: str, format: str = "html"):
         if report is None:
             raise HTTPException(status_code=404, detail="report not ready")
         text = _report_to_csv(report)
-        filename = f"citeguard-{job_id}.csv"
+        filename = _export_name(job_id, "引文核验明细", "csv")
         return Response(
             content=("\ufeff" + text).encode("utf-8"),  # BOM so Excel reads Chinese
             media_type="text/csv; charset=utf-8",
-            headers={"Content-Disposition": f'attachment; filename="{filename}"'},
+            headers={"Content-Disposition": attachment_header(filename)},
         )
     if format == "refs":
         report = _load_report(job_id)
@@ -1650,7 +1659,7 @@ def export_report(job_id: str, format: str = "html"):
             content=text.encode("utf-8"),
             media_type="text/plain; charset=utf-8",
             headers={
-                "Content-Disposition": f'attachment; filename="citeguard-{job_id}-references.txt"'
+                "Content-Disposition": attachment_header(_export_name(job_id, "参考文献表", "txt"))
             },
         )
     if format in {"ris", "enw", "bibtex", "csl"}:
@@ -1679,7 +1688,7 @@ def export_report(job_id: str, format: str = "html"):
         return Response(
             content=text.encode("utf-8"),
             media_type=media,
-            headers={"Content-Disposition": f'attachment; filename="citeguard-{job_id}.{ext}"'},
+            headers={"Content-Disposition": attachment_header(_export_name(job_id, "参考文献题录", ext))},
         )
     if format not in {"html", "md", "json"}:
         raise HTTPException(
@@ -1689,7 +1698,7 @@ def export_report(job_id: str, format: str = "html"):
     if not p.exists():
         raise HTTPException(status_code=404, detail="export not ready")
     media = {"html": "text/html; charset=utf-8", "md": "text/markdown; charset=utf-8", "json": "application/json"}
-    return FileResponse(p, media_type=media[format], filename=f"citeguard-{job_id}.{format}")
+    return FileResponse(p, media_type=media[format], filename=_export_name(job_id, "引文核验报告", format))
 
 
 @app.get("/api/report/{job_id}/fixed")
@@ -1715,7 +1724,7 @@ def report_fixed_txt(job_id: str):
         content=("\ufeff" + text).encode("utf-8"),
         media_type="text/plain; charset=utf-8",
         headers={
-            "Content-Disposition": f'attachment; filename="citeguard-{job_id}-fixed.txt"'
+            "Content-Disposition": attachment_header(_export_name(job_id, "参考文献修订稿", "txt"))
         },
     )
 
@@ -1739,7 +1748,7 @@ def api_report_annotated(job_id: str):
     return FileResponse(
         out,
         media_type="application/pdf",
-        filename=f"citeguard-{job_id}-annotated.pdf",
+        filename=_export_name(job_id, "论文批注版", "pdf"),
         headers={
             "X-Annotated": str(stats["annotated"]),
             "X-Unmapped": str(stats["unmapped"]),
@@ -1777,6 +1786,7 @@ def reports_zip(ids: str = ""):
         "version": app.version,
         "jobs": [job_id for job_id, _ in entries],
         "files": {job_id: [p.name for p in files] for job_id, files in entries},
+        "folders": {job_id: _export_name(job_id, "核验报告", "") for job_id, _ in entries},
     }
     ris_parts: list[str] = []
     enw_parts: list[str] = []
@@ -1790,7 +1800,7 @@ def reports_zip(ids: str = ""):
     with zipfile.ZipFile(buf, "w", zipfile.ZIP_DEFLATED) as zf:
         for job_id, files in entries:
             for path in files:
-                zf.write(path, arcname=f"{job_id}/{path.name}")
+                zf.write(path, arcname=f"{manifest['folders'][job_id]}/{path.name}")
         if ris_parts:
             zf.writestr("all.ris", "\ufeff" + "".join(ris_parts))
         if enw_parts:
@@ -1799,7 +1809,7 @@ def reports_zip(ids: str = ""):
     return Response(
         content=buf.getvalue(),
         media_type="application/zip",
-        headers={"Content-Disposition": 'attachment; filename="citeguard-reports.zip"'},
+        headers={"Content-Disposition": attachment_header(download_name("论文批量导出", str(len(entries)) + "份核验报告", "zip"))},
     )
 
 
@@ -1831,7 +1841,7 @@ def report_bundle(job_id: str):
         content=buf.getvalue(),
         media_type="application/zip",
         headers={
-            "Content-Disposition": f'attachment; filename="citeguard-{job_id}-evidence.zip"'
+            "Content-Disposition": attachment_header(_export_name(job_id, "核验报告与证据包", "zip"))
         },
     )
 
@@ -1966,7 +1976,8 @@ def api_jobs(limit: int = 30):
     for job in jobs:
         out.append({
             "id": job.get("id"),
-            "name": job.get("name") or job.get("input_name") or "",
+            "name": job.get("filename") or job.get("name") or job.get("input_name") or "",
+            "filename": job.get("filename") or job.get("input_name") or "",
             "created_at": job.get("created_at") or job.get("created") or "",
             "status": job.get("status") or "",
             "progress": int(job.get("progress") or 0),
@@ -2371,11 +2382,13 @@ def _system_status() -> list[dict]:
         "state": "ok" if ocr_module.ocr_available() else "warn",
         "hint": "扫描版 PDF 的可选依赖（rapidocr-onnxruntime）",
     })
+    from citeguard.vision_connection import public as vision_public
+    visual = vision_public()
     items.append({
         "label": "图表核验",
-        "value": config.VL_MODEL if config.VL_ENDPOINT else "未配置",
-        "state": "ok" if config.VL_ENDPOINT else "warn",
-        "hint": "CITEGUARD_VL_ENDPOINT 指向自托管视觉模型",
+        "value": visual["model"] if visual["configured"] else "未启用",
+        "state": "ok" if visual["configured"] else "warn",
+        "hint": "在上方配置 Qwen 视觉接口；接口已配置不代表图片调用已通过",
     })
     try:
         library = Library.load(config.LIBRARY_FILE)
@@ -2403,15 +2416,12 @@ def _system_status() -> list[dict]:
 
 @app.get("/benchmark", response_class=HTMLResponse)
 def benchmark_page(request: Request):
-    ctx = _benchmark_context()
-    return templates.TemplateResponse(
-        request, "benchmark.html", {**ctx, "active": "benchmark"}
-    )
+    return RedirectResponse("/#evaluation", status_code=302)
 
 
 @app.get("/about", response_class=HTMLResponse)
 def about_page(request: Request):
-    return templates.TemplateResponse(request, "about.html", {"active": "about"})
+    return RedirectResponse("/#architecture", status_code=302)
 
 
 @app.get("/word/taskpane", response_class=HTMLResponse)
@@ -2729,6 +2739,80 @@ def citemap_page(request: Request, topic: str = ""):
         {"active": "citemap", "topics": topics, "current_topic": current, "payload": payload},
     )
 
+@app.get("/paper-graph", response_class=HTMLResponse)
+def paper_graph_page(request: Request, job: str = ""):
+    return templates.TemplateResponse(request, "paper_graph.html", {"active": "paper_graph", "graph_job": job})
+
+
+@app.get("/api/paper-graph/{job_id}")
+def api_paper_graph(job_id: str):
+    from citeguard.paper_graph import build_graph
+    job = manager.get(job_id)
+    report = _load_active_report(job_id)
+    if not job or report is None:
+        raise HTTPException(status_code=404, detail="请先完成论文分析，再生成图谱")
+    identity_slot = _report_path(job_id).parent / "graph-paper.json"
+    references_slot = _report_path(job_id).parent / "graph-references.json"
+    if references_slot.exists():
+        try:
+            report = {**report, "references": json.loads(references_slot.read_text(encoding="utf-8"))}
+        except (ValueError, OSError):
+            pass
+    if not report.get("paper") and identity_slot.exists():
+        try:
+            report = {**report, "paper": json.loads(identity_slot.read_text(encoding="utf-8"))}
+        except (ValueError, OSError):
+            pass
+    overrides = {}
+    for slot in _report_path(job_id).parent.glob("graph-ref-*.json"):
+        try:
+            overrides[slot.stem.removeprefix("graph-")] = json.loads(slot.read_text(encoding="utf-8"))
+        except (ValueError, OSError):
+            continue
+    return build_graph(report, job.get("filename", ""), overrides)
+
+
+@app.post("/api/papers/lookup")
+def api_paper_lookup(payload: dict = Body(...)):
+    from citeguard.paper_lookup import lookup_paper
+    title, doi = payload.get("title", ""), payload.get("doi", "")
+    if not isinstance(title, str) or not isinstance(doi, str) or len(title) > 1000 or len(doi) > 200:
+        raise HTTPException(status_code=400, detail="题名或 DOI 格式不正确")
+    return lookup_paper(title, doi, payload.get("year"))
+
+
+@app.post("/api/paper-graph/{job_id}/abstract/{node_id}")
+def api_paper_graph_abstract(job_id: str, node_id: str, payload: dict = Body(default={})):
+    from citeguard.paper_graph import build_graph
+    job, report = manager.get(job_id), _load_active_report(job_id)
+    if not job or report is None:
+        raise HTTPException(status_code=404, detail="报告不存在")
+    node = next((n for n in api_paper_graph(job_id)["nodes"] if n["id"] == node_id), None)
+    if not node or node_id == "center":
+        raise HTTPException(status_code=404, detail="请选择参考文献节点")
+    query = payload.get("title", node.get("parsed_title") or node["title"])
+    if query == (node.get("parsed_title") or node["title"]) and (node.get("title_missing") or len(query) > 180 or re.search(r"[a-z]{25,}", query)):
+        from citeguard.paper_lookup import model_title_query
+        query = model_title_query(node["raw"]) or query
+    result = api_paper_lookup({"title": query, "doi": node["doi"], "year": node["year"]})
+    paper = result.get("paper")
+    if paper:
+        metadata = {k: paper[k] for k in ("title", "authors", "year", "doi", "venue", "url", "abstract", "source")}
+        metadata.update(title_missing=False, title_suspect=False)
+        slot = _report_path(job_id).parent / ("graph-" + node_id + ".json")
+        # Atomic replace: a concurrent reader never observes a partial JSON file.
+        import tempfile
+        with tempfile.NamedTemporaryFile(mode="w", encoding="utf-8", dir=slot.parent, delete=False) as output:
+            json.dump({**metadata, "_reference_raw": node["raw"]}, output, ensure_ascii=False)
+            temporary = output.name
+        os.replace(temporary, slot)
+        result["node"] = metadata
+    result["abstract"] = paper.get("abstract", "") if paper else ""
+    if paper and not result["abstract"]:
+        result["message"] = "题录已确认，但检索来源未提供公开摘要；未生成替代摘要。"
+    return result
+
+
 @app.get("/live", response_class=HTMLResponse)
 def live_page(request: Request):
     """CiteGuard Live：选中句对检索候选的试用页。"""
@@ -2749,7 +2833,8 @@ def aggregate_page(request: Request):
 
 @app.get("/figure", response_class=HTMLResponse)
 def figure_page(request: Request):
-    model = (config.VL_MODEL or "qwen3-vl-8b").strip()
+    from citeguard.vision_connection import public as vision_public
+    model = (vision_public()["model"] or "qwen3-vl-8b").strip()
     label = model
     for small, big in (("-8b", "-8B"), ("-7b", "-7B"), ("-3b", "-3B"), ("-2b", "-2B")):
         label = label.replace(small, big)
@@ -2770,11 +2855,13 @@ def figure_page(request: Request):
 
 @app.get("/api/figure/status")
 def figure_status():
+    from citeguard.vision_connection import public as vision_public
+    settings = vision_public()
     available = figure_check.available()
     return {
         "available": available,
-        "model": (config.VL_MODEL or "").strip() if available else "",
-        "timeout_seconds": config.VL_TIMEOUT,
+        "model": (settings["model"] or "").strip() if available else "",
+        "timeout_seconds": settings["timeout"],
         "fallback": "上传 PDF 仍可自动定位图页；未配置视觉模型时不会伪造判定。",
     }
 
@@ -3086,7 +3173,7 @@ def compare_export(job_id: str, format: str = "md"):
     return Response(
         content=body.encode("utf-8"),
         media_type=media,
-        headers={"Content-Disposition": f'attachment; filename="citeguard-compare-{job_id}.{ext}"'},
+        headers={"Content-Disposition": attachment_header(_export_name(job_id, "论文对比结果", ext))},
     )
 
 
@@ -3158,7 +3245,7 @@ def discover_export(
     return Response(
         content=body.encode("utf-8"),
         media_type="text/csv; charset=utf-8",
-        headers={"Content-Disposition": 'attachment; filename="citeguard-discover.csv"'},
+        headers={"Content-Disposition": attachment_header(download_name(query, "文献检索结果", "csv"))},
     )
 
 
@@ -3476,6 +3563,22 @@ async def support_check(request: Request):
     }
 
 
+@app.post("/api/support/fulltext")
+def support_fulltext(payload: dict = Body(...)):
+    from citeguard.fulltext import judge_cited_evidence, retrieve_evidence
+    fields = {}
+    for key, limit in (("claim", 1000), ("title", 1000), ("doi", 200), ("url", 2048), ("abstract", 12000)):
+        value = payload.get(key, "")
+        if not isinstance(value, str) or len(value) > limit:
+            raise HTTPException(status_code=400, detail=f"{key} 格式不正确或超过长度限制")
+        fields[key] = value.strip()
+    if not fields["claim"] or not fields["title"]:
+        raise HTTPException(status_code=400, detail="需要引用句 claim 和被引论文题名 title")
+    if payload.get("retrieve_only") is True:
+        return retrieve_evidence(**fields)
+    return judge_cited_evidence(**fields)
+
+
 @app.post("/api/feedback")
 async def post_feedback(request: Request):
     """判错反馈：本地 JSONL 队列，不上传。"""
@@ -3497,7 +3600,7 @@ async def post_feedback(request: Request):
 @app.get("/settings/models", response_class=HTMLResponse)
 def settings_models(request: Request):
     """Choose which support-judge model the product uses (hosted/local/adapter)."""
-    return templates.TemplateResponse(request=request, name="settings_models.html", context={"active": "settings"})
+    return templates.TemplateResponse(request=request, name="settings_models.html", context={"active": "settings", "status": _system_status()})
 
 
 @app.get("/api/models")
@@ -3509,27 +3612,63 @@ def api_models():
     return {
         "models": data["models"],
         "active": data["active"],
-        "current": {"base_url": base, "model": model, "label": (model_registry.active_model() or {}).get("label") if data["active"] else "环境变量"},
+        "current": {"base_url": base, "model": model, "key_configured": bool(_key), "available": support.judge_available(), "label": (model_registry.active_model() or {}).get("label") if data["active"] else "环境变量"},
     }
 
 
 def _probe_judge(entry: dict) -> dict:
-    import time
-    import urllib.request
-
-    url = entry["base_url"].rstrip("/") + "/models"
-    started = time.monotonic()
-    headers = {"Accept": "application/json"}
-    key = os.environ.get("CITEGUARD_JUDGE_API_KEY") or config.DEEPSEEK_API_KEY
-    if key:
-        headers["Authorization"] = "Bearer " + key
+    from citeguard.model_connection import probe, key_for
+    key = key_for(entry["base_url"])
+    if entry.get("id") != "user-api":
+        key = key or os.environ.get("CITEGUARD_JUDGE_API_KEY") or config.DEEPSEEK_API_KEY
     try:
-        req = urllib.request.Request(url, headers=headers)
-        with urllib.request.urlopen(req, timeout=4) as resp:
-            resp.read(400)
-        return {"ok": True, "latency_ms": int((time.monotonic() - started) * 1000), "url": url}
-    except Exception as exc:
-        return {"ok": False, "error": str(exc), "url": url}
+        return probe(entry["base_url"], entry["model"], key)
+    except ValueError as exc:
+        return {"ok": False, "error": str(exc)}
+
+
+@app.get("/api/models/vision")
+def api_vision_connection():
+    from citeguard.vision_connection import public
+    return public()
+
+
+@app.put("/api/models/vision")
+def api_save_vision_connection(payload: dict = Body(...)):
+    from citeguard.vision_connection import save
+    try:
+        return save(payload)
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc))
+
+
+@app.post("/api/models/vision/test")
+def api_test_vision_connection(payload: dict = Body(...)):
+    from citeguard.vision_connection import probe
+    if config.OFFLINE:
+        raise HTTPException(status_code=503, detail="离线模式下不调用视觉模型")
+    try:
+        return probe(payload)
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc))
+
+
+@app.put("/api/models/connection")
+def api_save_model_connection(payload: dict = Body(...)):
+    from citeguard.model_connection import save
+    try:
+        return save(payload.get("base_url", ""), payload.get("model", ""), payload.get("api_key", ""), payload.get("clear_key") is True)
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc))
+
+
+@app.post("/api/models/connection/test")
+def api_test_model_connection(payload: dict = Body(...)):
+    from citeguard.model_connection import probe
+    try:
+        return probe(payload.get("base_url", ""), payload.get("model", ""), payload.get("api_key", ""))
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc))
 
 
 @app.post("/api/models/active")

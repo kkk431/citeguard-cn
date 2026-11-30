@@ -55,7 +55,8 @@ def test_unavailable_support_is_excluded_not_zero():
     assert health["confidence"] == 0.75
     support = [d for d in health["dimensions"] if d["key"] == "support"][0]
     assert support["available"] is False and support["score"] is None
-    assert abs(health["overall"] - 99.0) < 0.1  # the remaining dimensions renormalise to 75% weight
+    assert health["overall"] is None
+    assert health["grade"] == "暂不评级"
 
 
 def test_major_and_missing_numbers_rank_as_high_fixes():
@@ -77,5 +78,6 @@ def test_unknown_and_unverified_are_caution_not_fabrication():
     stats.update({"Exact": 0, "Unverified": 6, "Unknown": 4})
     health = compute_health(_report(stats=stats))
     auth = [d for d in health["dimensions"] if d["key"] == "authenticity"][0]
-    assert auth["score"] == 35.0
-    assert "不等于文献造假" in auth["note"]
+    assert auth["score"] is None
+    assert "不计为论文扣分" in auth["note"]
+    assert health["overall"] is None

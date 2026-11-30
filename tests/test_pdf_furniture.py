@@ -63,3 +63,8 @@ def test_bare_reference_numbers_are_not_page_furniture():
     for i in range(1, 6):
         assert f"[{i}]" in cleaned.splitlines()
     assert "期刊名 12" not in cleaned
+
+
+def test_repeated_year_and_preprint_continuations_are_preserved():
+    lines = ["References", "(2024) 4", "preprint arXiv:2401.12345 (2024) 3"] * 4
+    assert strip_repeated_lines("\n".join(lines)).splitlines() == lines

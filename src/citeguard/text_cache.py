@@ -14,7 +14,7 @@ import os
 import zlib
 from pathlib import Path
 
-CACHE_VERSION = 1
+CACHE_VERSION = 4
 
 
 def _cache_dir() -> Path:

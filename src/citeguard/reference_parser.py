@@ -1054,6 +1054,13 @@ def parse_reference(raw: str, index: Optional[int] = None) -> Reference:
     um = URL_RE.search(text)
     if um:
         ref.url = _clean_doi(um.group(0))
+    site = re.match(r"^([\w.-]+\.(?:com|org|net|edu|io)):\s*(.+?)\.\s*https?://", text, re.I)
+    if site and ref.url:
+        ref.authors = [site.group(1)]
+        ref.title = site.group(2).strip()
+        ref.doc_type = "EB"
+        ref.extra["format"] = "web"
+        return ref
     ad = ACCESS_DATE_BRACKET_RE.search(text) or ACCESS_DATE_RE.search(text)
     if ad:
         ref.access_date = ad.group(1)
@@ -1125,6 +1132,29 @@ def parse_reference(raw: str, index: Optional[int] = None) -> Reference:
             ref.title = _clean_title_ids(ref.title, ref.url, ref.doi)
             _fill_arxiv_year(ref, text)
             return ref
+
+    # Springer/LNCS: Surname, I., Surname, I.: Title. In: Venue (year) cited-pages.
+    # The colon ends the author list; trailing cited-page numbers are not titles.
+    lncs = re.match(r"^(.{4,700}?(?:\.|Team Google)):\s*(.+)$", text) if not tm else None
+    if lncs and (re.search(r",\s*[A-ZÀ-ÖØ-Þ]\.", lncs.group(1)) or lncs.group(1).endswith("Team Google")):
+        authors_text, rest = lncs.groups()
+        boundary = re.search(r"\.\s*(?=(?:In\s*:|arXiv\b|[A-Z][A-Z0-9]{1,10}\b|OpenAI technical reports|https?[:/]))", rest)
+        year_match = re.search(r"\(((?:19|20)\d{2})\)", rest)
+        if boundary:
+            title, tail = rest[:boundary.start()], rest[boundary.end():]
+        elif year_match and ". " in rest[:year_match.start()]:
+            title, tail = rest[:year_match.start()].rsplit(". ", 1)
+        else:
+            title, tail = rest[:year_match.start()] if year_match else rest, ""
+        ref.title = _clean_title_ids(title.strip(" ."), ref.url, ref.doi)
+        ref.authors = [a.strip() for a in re.split(r"(?<=\.),\s*", authors_text) if a.strip()]
+        ref.venue = re.sub(r"^In\s*:\s*", "", tail).strip()
+        if year_match:
+            ref.year = int(year_match.group(1))
+            ref.venue = re.split(r"\((?:19|20)\d{2}\)", ref.venue)[0].strip(" .,")
+        ref.extra["format"] = "lncs"
+        _fill_arxiv_year(ref, text)
+        return ref
 
     if not tm:
         ysplit = _split_at_unparenthesised_year(text)
@@ -1522,7 +1552,21 @@ def _strip_author_prefix(ref: Reference) -> None:
 
 def parse_reference_list(refs_text: str) -> list[Reference]:
     refs: list[Reference] = []
-    for entry in split_entries(refs_text):
+    entries = split_entries(refs_text)
+    # Explicit LNCS entry numbers are more reliable than year/paragraph
+    # heuristics. Keep continuation years and arXiv lines with their entry.
+    starts = list(re.finditer(r"(?m)^\s*\d{1,3}\.\s*(?=\S)", refs_text))
+    if len(starts) >= 2:
+        numbered = [refs_text[m.end():starts[i+1].start() if i+1<len(starts) else len(refs_text)] for i,m in enumerate(starts)]
+        if sum(bool(re.search(r"\.\s*:\s*", part[:700])) for part in numbered) >= len(numbered)*.6:
+            entries = [re.sub(r"\s+", " ", refs_text[m.start():starts[i+1].start() if i+1<len(starts) else len(refs_text)]).strip() for i,m in enumerate(starts)]
+    for entry in entries:
+        continuation = re.match(r"^\s*\(((?:19|20)\d{2})\)\s*[,，]?\s*(https?://\S+)", entry)
+        if continuation and refs:
+            refs[-1].raw += " " + entry
+            refs[-1].year = refs[-1].year or int(continuation.group(1))
+            refs[-1].url = refs[-1].url or continuation.group(2)
+            continue
         ref = parse_reference(entry, len(refs) + 1)
         _strip_author_prefix(ref)
         _blank_year_only_title(ref)
@@ -1566,6 +1610,9 @@ def parse_intext_citations(body: str) -> list[InTextCitation]:
     cites: list[InTextCitation] = []
     for m in NUMERIC_CITE_RE.finditer(body or ""):
         nums = _expand_numeric(m.group(1))
+        prefix = (body or "")[max(0, m.start()-30):m.start()]
+        if any(n <= 0 for n in nums) or re.search(r"(?:∈|\\in|interval|区间|范围)\s*$", prefix, re.I):
+            continue
         if nums:
             cites.append(InTextCitation(raw=m.group(0), kind="numeric", numbers=nums, position=m.start()))
     for m in AUTHOR_YEAR_CITE_RE.finditer(body or ""):

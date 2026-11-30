@@ -4,6 +4,9 @@ __pycache__/
 .venv/
 venv/
 out/
+/output/
+/CiteGuard-CN_PPT素材包_v1.7.35_2026-11-17/
+/CiteGuard-CN_答辩PPT_v0.9.75_2026-10-28.pptx
 data/cache/
 data/jobs/
 data/uploads/
@@ -26,6 +29,8 @@ report/
 data/feedback/
 
 data/judge_models.json
+data/model_connection.private.json
+data/vision_connection.private.json
 
 site/
 

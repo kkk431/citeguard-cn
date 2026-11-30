@@ -300,7 +300,7 @@
       );
     }
     if (!items.length) {
-      items.push('<li class="ok">正文引注与参考文献表一致</li>');
+      items.push('<li class="ok">正文及附录引注与文献条目对应一致</li>');
     }
     el.classList.remove("hidden");
     el.innerHTML =
@@ -311,7 +311,7 @@
       '<span><b>' + (cc.missing_numbers || []).length + '</b><em>缺号</em></span>' +
       '<span><b>' + (cc.uncited_numbers || []).length + '</b><em>未被引用</em></span>' +
       '</div><ul class="verdict-list" style="margin:0;padding-left:18px;font-size:14px;line-height:1.8">' +
-      items.join("") + "</ul>";
+      items.join("") + "</ul>" + (cc.note?'<p class="mono-sm">'+esc(cc.note)+'</p>':"");
   }
 
   function renderReviewSummary(data) {
@@ -374,23 +374,31 @@
     panel.classList.remove("hidden");
     const dims = h.dimensions;
     const conf = document.getElementById("health-confidence");
-    conf.textContent =
-      "综合 " + h.overall + " 分 · 等级 " + h.grade +
-      " · 已检测 " + Math.round((h.confidence || 0) * 100) + "% 权重";
+    const rated = typeof h.overall === "number";
+    conf.textContent = (rated ? "综合 " + h.overall + " 分 · 等级 " + h.grade : "证据不足，暂不评级") +
+      " · 题录核验 " + Math.round((h.verification_coverage || 0)*100) + "% · 证据结论覆盖 " + Math.round((h.support_coverage || 0)*100) + "%";
+    const styleBox=document.getElementById("citation-style");
+    if(styleBox && data.citation_style){
+      styleBox.textContent="识别格式："+data.citation_style.label+"。"+data.citation_style.note;
+      if(data.reassessment)styleBox.textContent+=" 本次已重新解析，旧报告已备份；仅复用可靠题录，尚未重新联网或调用模型。";
+      const label=document.getElementById("compliance-label");
+      if(label)label.textContent=data.citation_style.style==="gbt"?"GB/T 格式检查均分":"题录结构检查（"+(data.stats.compliance_checked||0)+"/"+data.stats.total+" 条）";
+    }
 
     // Score ring.
     const pct = Math.max(0, Math.min(100, Number(h.overall) || 0));
     const circ = 2 * Math.PI * 52;
     document.getElementById("health-score").innerHTML =
       '<svg viewBox="0 0 140 140" width="140" height="140" role="img" aria-label="综合健康分 ' + h.overall + '">' +
-      '<circle cx="70" cy="70" r="52" fill="none" stroke="rgba(255,255,255,.09)" stroke-width="10"/>' +
+      '<circle cx="70" cy="70" r="52" fill="none" stroke="var(--line)" stroke-width="10"/>' +
       '<circle cx="70" cy="70" r="52" fill="none" stroke="#2ee6b0" stroke-width="10" stroke-linecap="round" ' +
       'stroke-dasharray="' + circ.toFixed(1) + '" stroke-dashoffset="' + (circ * (1 - pct / 100)).toFixed(1) + '" ' +
       'transform="rotate(-90 70 70)"/>' +
-      '<text x="70" y="66" text-anchor="middle" fill="#e9f6f1" font-size="30" font-weight="700">' + h.overall + "</text>" +
-      '<text x="70" y="88" text-anchor="middle" fill="#8fb3a8" font-size="12">健康分 / 100</text>' +
+      '<text x="70" y="66" text-anchor="middle" fill="var(--ink)" font-size="30" font-weight="700">' + h.overall + "</text>" +
+      '<text x="70" y="88" text-anchor="middle" fill="var(--muted)" font-size="12">健康分 / 100</text>' +
       '<text x="70" y="108" text-anchor="middle" fill="#ffb84d" font-size="13" font-weight="700">' + esc(h.grade) + " 级</text>" +
       "</svg>";
+    if(!rated)document.getElementById("health-score").innerHTML='<div style="padding:25px 10px;text-align:center"><b style="font-size:24px">暂不评级</b><p class="mono-sm">先完成核验与证据检查</p></div>';
 
     // Radar: five axes in fixed order; unavailable dimensions are drawn at the
     // centre and marked "未检测" (they are excluded from the weighted total).
@@ -402,11 +410,11 @@
       const pts = dims.map(function (_d, i) {
         return (cx + R * k * Math.cos(angle(i))).toFixed(1) + "," + (cy + R * k * Math.sin(angle(i))).toFixed(1);
       });
-      return '<polygon points="' + pts.join(" ") + '" fill="none" stroke="rgba(255,255,255,.10)" stroke-width="1"/>';
+      return '<polygon points="' + pts.join(" ") + '" fill="none" stroke="var(--line)" stroke-width="1"/>';
     };
     const axes = dims.map(function (_d, i) {
       return '<line x1="' + cx + '" y1="' + cy + '" x2="' + (cx + R * Math.cos(angle(i))).toFixed(1) +
-        '" y2="' + (cy + R * Math.sin(angle(i))).toFixed(1) + '" stroke="rgba(255,255,255,.10)"/>';
+        '" y2="' + (cy + R * Math.sin(angle(i))).toFixed(1) + '" stroke="var(--line)"/>';
     }).join("");
     const poly = dims.map(function (d, i) {
       const rr = d.available ? R * (Math.max(0, Math.min(100, d.score)) / 100) : 0;
@@ -414,36 +422,38 @@
     }).join(" ");
     const dots = dims.map(function (d, i) {
       const rr = d.available ? R * (Math.max(0, Math.min(100, d.score)) / 100) : 0;
+      if(!d.available)return "";
       const x = cx + rr * Math.cos(angle(i));
       const y = cy + rr * Math.sin(angle(i));
       return '<circle cx="' + x.toFixed(1) + '" cy="' + y.toFixed(1) + '" r="3.5" fill="' +
-        (d.available ? "#2ee6b0" : "#5c6f68") + '"/>';
+        (d.available ? "var(--accent)" : "var(--muted)") + '"/>';
     }).join("");
     const labels = dims.map(function (d, i) {
-      const lx = cx + (R + 34) * Math.cos(angle(i));
+      const lx = cx + (R + 20) * Math.cos(angle(i));
       const ly = cy + (R + 30) * Math.sin(angle(i));
       const anchor = Math.abs(Math.cos(angle(i))) < 0.2 ? "middle" : (Math.cos(angle(i)) > 0 ? "start" : "end");
       const value = d.available ? d.score : "未检测";
       return '<text x="' + lx.toFixed(1) + '" y="' + ly.toFixed(1) + '" text-anchor="' + anchor +
-        '" fill="#cfe4dc" font-size="13">' + esc(d.label) + "</text>" +
+        '" fill="var(--ink)" font-size="12">' + esc(d.key==="compliance" && d.label==="题录结构完整性"?"结构完整性":d.label) + "</text>" +
         '<text x="' + lx.toFixed(1) + '" y="' + (ly + 17).toFixed(1) + '" text-anchor="' + anchor +
-        '" fill="' + (d.available ? "#2ee6b0" : "#8fb3a8") + '" font-size="12" font-weight="700">' + value + "</text>";
+        '" fill="' + (d.available ? "var(--accent)" : "var(--muted)") + '" font-size="12" font-weight="700">' + value + "</text>";
     }).join("");
     document.getElementById("health-radar").innerHTML =
       '<svg viewBox="0 0 360 320" width="360" height="320" role="img" aria-label="五维引用健康雷达图">' +
       ring(0.25) + ring(0.5) + ring(0.75) + ring(1) + axes +
-      '<polygon points="' + poly + '" fill="rgba(46,230,176,.16)" stroke="#2ee6b0" stroke-width="2"/>' +
+      (dims.every(function(d){return d.available;})?'<polygon points="' + poly + '" fill="rgba(46,230,176,.16)" stroke="#2ee6b0" stroke-width="2"/>':"") +
       dots + labels + "</svg>";
 
     // Dimension rows: score + weight + why.
     const rows = dims.map(function (d) {
       const width = d.available ? Math.max(0, Math.min(100, d.score)) : 0;
-      const detail = d.note || healthDetail(d);
+      const detail = healthDetail(d);
       return '<div class="health-dim' + (d.available ? "" : " off") + '">' +
         '<div class="hd-head"><span>' + esc(d.label) + "</span><b>" +
         (d.available ? d.score + " 分" : "未检测") + "</b></div>" +
         '<div class="hd-bar"><i style="width:' + width + '%"></i></div>' +
         '<div class="hd-meta">权重 ' + d.weight + "%" + (detail ? " · " + esc(detail) : "") + "</div>" +
+        (d.note?'<div class="hd-meta">'+esc(d.note)+'</div>':"") +
         "</div>";
     }).join("");
     document.getElementById("health-dims").innerHTML = rows;
@@ -456,7 +466,7 @@
     document.getElementById("health-fixes").innerHTML =
       '<div class="mono-sm">最该先修</div><ol class="health-fix-list">' + fixes + "</ol>";
 
-    let note = h.disclaimer || "";
+    let note = ((h.rating_reasons || []).join("；") + "。" + (h.disclaimer || ""));
     if ((h.confidence || 0) < 1) {
       const missing = dims.filter(function (d) { return !d.available; }).map(function (d) { return d.label; });
       note += " 本次未检测：" + missing.join("、") + "（已从总分中排除）。";
@@ -472,11 +482,11 @@
     }
     if (d.key === "support") {
       return "支持 " + (x.support || 0) + " · 部分 " + (x.partial || 0) + " · 矛盾 " + (x.contradict || 0) +
-        " · 无依据 " + (x.no_evidence || 0);
+        " · 证据不足 " + (x.no_evidence || 0);
     }
     if (d.key === "relevance") return "正文引用 " + (x.cited_refs || 0) + "/" + (x.total || 0) + " 条";
     if (d.key === "coverage") return "编号 " + (x.numbers || 0) + " 个 · 缺失 " + ((x.missing || []).length) + " 个";
-    if (d.key === "compliance") return "国标均分 " + (x.avg == null ? "-" : x.avg) + "/100";
+    if (d.key === "compliance") return (x.style && x.style!=="gbt"?"结构检查均分 ":"国标均分 ") + (x.avg == null ? "-" : x.avg) + "/100";
     return "";
   }
 
@@ -1474,6 +1484,24 @@
         renderSupportBlock(item.support) +
         "<h4>原始条目</h4><pre>" + esc(item.raw || "") + "</pre>" +
         "<h4>完整 JSON</h4><pre>" + esc(JSON.stringify(item, null, 2)) + "</pre>";
+      const best = ((item.verify || {}).best || {});
+      const claim = (item.support || {}).claim;
+      const verified = item.verify || {};
+      if (claim && best.title && (["Exact","Minor"].includes(verified.status) || Number(verified.title_sim)>=0.9)) {
+        const action=document.createElement("button"), result=document.createElement("div");
+        action.className="btn";action.textContent="获取被引全文并重新核对";
+        action.onclick=async function(){
+          action.disabled=true;action.textContent="正在获取开放全文并核对…";
+          try {
+            const response=await fetch("/api/support/fulltext",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({claim:claim,title:best.title,doi:best.doi||"",url:best.url||"",abstract:best.abstract||""})});
+            const data=await response.json();if(!response.ok)throw new Error(data.detail||"取证失败");
+            result.innerHTML='<p class="mono-sm">本次核对结果（原报告保留）</p>'+renderSupportBlock(data);
+            action.textContent="重新获取全文证据";
+          } catch(error){result.textContent=error.message;action.textContent="重试全文取证";}
+          action.disabled=false;
+        };
+        body.prepend(action,result);
+      }
     }
     const drawer = document.getElementById("evidence-drawer");
     if (drawer) {
@@ -1495,6 +1523,20 @@
       (sup.reason ? "<div class=\"mono-sm\" style=\"margin-top:4px\">" + esc(sup.reason) + "</div>" : "") +
       (sup.evidence ? "<div class=\"mono-sm\" style=\"margin-top:4px\">证据原句：" + esc(sup.evidence) + "</div>" : "") +
       "</div>";
+    if (sup.evidence_level) {
+      html += '<p><b>证据层级：' + esc(({fulltext:"被引论文全文片段",abstract:"被引论文摘要",none:"未取得证据"})[sup.evidence_level] || sup.evidence_level) + '</b></p>';
+      if (/^https?:\/\//i.test(sup.evidence_source || "")) {
+        html += '<a target="_blank" rel="noopener noreferrer" href="' + esc(sup.evidence_source) + '">打开被引论文来源</a>';
+      }
+      html += '<p class="mono-sm">' + esc(sup.evidence_limitation || "") + '</p>';
+      (sup.retrieved_passages || []).forEach(function(p) {
+        const located = (sup.evidence_locations || []).some(function(q){return q.page===p.page && q.text===p.text;});
+        html += '<details' + (located?' open':'') + '><summary>PDF 第 ' + esc(String(p.page)) + ' 页 · ' + (p.kind==='table'?'提取表格':'正文片段') + (located?' · 判定原句所在片段':' · 检索候选') + '</summary><pre>' + esc(p.text) + '</pre></details>';
+      });
+      if (sup.numeric && sup.numeric.checked) {
+        html += '<p class="mono-sm">数值初筛：' + sup.numeric.matched + '/' + sup.numeric.checked + ' 项出现对应数值；' + esc((sup.numeric.missing || []).join('、')) + '。数值出现不代表实验条件和统计口径一致。</p>';
+      }
+    }
     if (sub && sub.count > 1) {
       html += '<div class="mono-sm" style="margin-top:10px">这句话含 ' + sub.count +
         ' 个子结论（整句仍只给一个标签，建议逐条核对）</div><ul class="subclaims">' +

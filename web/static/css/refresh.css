@@ -986,7 +986,12 @@ body.theme-light .advanced-checks { background: #fbfaf6; }
   .rail .rail-link, .rail .rail-extra .rail-link {
     justify-content: flex-start !important; padding-left: 12px !important; padding-right: 12px !important;
   }
-  .rail .rail-brand { justify-content: flex-start; padding-left: 18px; padding-right: 18px; }
+  /* Keep the expanded brand aligned when the legacy collapsed selectors match. */
+  .rail .rail-brand,
+  .rail:not(:hover):not(:focus-within) .rail-brand {
+    justify-content: flex-start; padding-left: 18px; padding-right: 18px;
+  }
+  .rail .rail-link:hover { transform: none; }
   .rail .rail-label {
     height: auto !important; padding: 14px 12px 6px !important; overflow: visible !important; margin: 0 !important;
   }
@@ -1631,4 +1636,77 @@ html[data-motion="reduced"] .toast{transform:translate(-50%,0)}
   .palette:not([hidden]) .palette-box,.palette:not([hidden]) .palette-scrim,
   .drawer:not([hidden]) .drawer-panel,.checks-drawer:not([hidden]) .checks-panel,
   .lib-modal:not([hidden]) .lib-modal-card,.repair-modal:not([hidden]) .repair-panel{animation:none}
+}
+
+/* Shared light-theme controls and surfaces across workspace, reports and tools. */
+body.theme-light .btn:not(.btn-primary):not([aria-pressed="true"]),
+body.theme-light .ghost:not([aria-pressed="true"]) {
+  background: #f4f6f8;
+  border-color: #dfe5eb;
+  color: #475569;
+  box-shadow: none;
+}
+body.theme-light .btn:not(.btn-primary):not([aria-pressed="true"]):hover,
+body.theme-light .ghost:not([aria-pressed="true"]):hover {
+  background: #eaf0f5;
+  border-color: #c1cdd8;
+  color: #334155;
+}
+body.theme-light .btn-primary {
+  background: #08785f;
+  border-color: #08785f;
+  color: #ffffff;
+  box-shadow: 0 4px 12px rgba(8,120,95,.12);
+}
+body.theme-light .btn-primary:hover {
+  background: #06634e;
+  border-color: #06634e;
+  color: #ffffff;
+}
+body.theme-light textarea,
+body.theme-light input[type="text"],
+body.theme-light input[type="number"],
+body.theme-light input[type="url"],
+body.theme-light input[type="search"],
+body.theme-light select {
+  background: #ffffff;
+  color: var(--ink);
+  border-color: #dfe5eb;
+  color-scheme: light;
+}
+body.theme-light textarea::placeholder,
+body.theme-light input::placeholder { color: #718096; }
+body.theme-light .empty,
+body.theme-light .diff-item,
+body.theme-light .advanced-checks,
+body.theme-light .page-viewer-image {
+  background: #f6f8fa;
+  border-color: #e2e8ee;
+}
+body.theme-light .palette-box,
+body.theme-light .toast {
+  background: #ffffff;
+  color: var(--ink);
+  border-color: #d8e2e5;
+  box-shadow: 0 12px 36px rgba(30,50,60,.13);
+}
+body.theme-light .palette-head input { background: transparent; }
+body.theme-light .palette-btn:hover,
+body.theme-light .icon-btn:hover,
+body.theme-light #theme-toggle:hover {
+  background: #edf2f6;
+  color: #334155;
+}
+/* Match password fields to the other connection controls in both themes. */
+#api-connection-form input, #vision-connection-form input {
+  padding: 12px 14px;
+  border: 1px solid var(--line, #dfe5eb);
+  border-radius: 12px;
+  background: var(--surface);
+  color: var(--ink);
+  font: inherit;
+}
+#api-connection-form input:focus-visible, #vision-connection-form input:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
 }

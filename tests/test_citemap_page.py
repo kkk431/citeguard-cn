@@ -85,12 +85,11 @@ def test_template_renders_core_containers_and_copy() -> None:
         assert f'id="{element_id}"' in html, element_id
 
     assert "CiteMap · 证据地图" in html
-    assert "4 个主题" in html
-    assert "4 个主题 × 12–15 篇开放获取论文" in html
-    assert "40 条人工示例" in html
-    assert "不是全量结论" in html
-    assert "verified=false" in html
-    assert "开放获取" in html
+    assert "机器生成的证据需人工核对" in html
+    # Dataset scale and project material now live on the public homepage.
+    landing = (Path(__file__).resolve().parents[1] / "web/templates/landing.html").read_text(encoding="utf-8")
+    for text in ("4 个主题", "12–15 篇论文", "54 篇论文", "40 条人工示例", "105 格", "verified=false"):
+        assert text in landing
 
 
 def test_template_topic_switch_and_initial_topic() -> None:

@@ -1,0 +1,36 @@
+{% extends "base.html" %}
+{% block title %}论文图谱 · 引证卫士{% endblock %}
+{% block content %}
+<link rel="stylesheet" href="/static/css/paper_graph.css?v=4">
+{% set section_tabs = [
+  ('figure', '/figure', '图表核验', '图中结论是否成立'),
+  ('compare', '/compare', '多篇对比', '横向看几篇论文'),
+  ('discover', '/discover', '文献发现', '按主题找候选'),
+  ('paper_graph', '/paper-graph', '论文图谱', '围绕一篇论文探索'),
+  ('citemap', '/citemap', 'CiteMap', '证据地图'),
+  ('live', '/live', 'Live 单句核验', '划一句查摘要')
+] %}
+{% set section_tab = 'paper_graph' %}
+{% include "_section_tabs.html" %}
+<section class="wrap pg-page">
+<div class="pg-toolbar">
+ <div><h1>论文图谱</h1><span id="pg-status" role="status">选择一份已完成的分析报告</span></div>
+ <label>分析报告 <select id="pg-jobs"><option value="">选择报告</option></select></label>
+ <div class="pg-modes" role="group" aria-label="图谱维度"><button id="pg-2d" class="btn" aria-pressed="true">2D</button><button id="pg-3d" class="btn" aria-pressed="false">3D</button></div>
+ <a class="btn btn-ghost" id="pg-back" href="{{ '/report/' ~ (graph_job|urlencode) if graph_job else '/history' }}">{{ '返回分析报告' if graph_job else '返回报告列表' }}</a>
+ <button class="btn" id="pg-reset">重置视角</button>
+</div>
+<div class="pg-controls">
+ <label>节点数量 <input id="pg-count" type="range" min="1" max="100" value="40"><output id="pg-count-value">40</output></label>
+ <label>每节点关联边 <input id="pg-links" type="range" min="0" max="12" value="3"><output id="pg-links-value">3</output></label>
+ <label>节点间距 <input id="pg-spacing" type="range" min="60" max="200" value="110"><output id="pg-spacing-value">1.1</output></label>
+ <label>最低相关度 <input id="pg-threshold" type="range" min="0" max="100" value="15"><output id="pg-threshold-value">15%</output></label>
+</div>
+<div class="pg-layout" data-job="{{ graph_job }}">
+ <aside class="pg-list"><input id="pg-search" type="search" placeholder="搜索题名、作者或年份" aria-label="筛选论文"><div id="pg-list"></div></aside>
+ <section class="pg-stage"><canvas id="pg-canvas" tabindex="0" aria-label="论文关系图，拖动平移或旋转，滚轮缩放。也可从左侧列表选择论文。"></canvas><div class="pg-help">拖动平移 · 3D 拖动旋转 · 滚轮缩放<br>实线：原稿引用　虚线：词项相关<br>节点越大、虚线越粗表示关联度越高</div></section>
+ <aside class="pg-detail" id="pg-detail"><h2>论文详情</h2><p>从报告生成图谱后，点击节点或左侧论文查看。</p></aside>
+</div>
+</section>
+<script src="/static/js/paper_graph.js?v=5" defer></script>
+{% endblock %}

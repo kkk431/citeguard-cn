@@ -20,6 +20,7 @@ import time
 import requests
 
 from . import config
+from .vision_connection import current as current_vision
 
 PROMPT_VERSION = "3"
 SUPPORTED_MIMES = {"image/png", "image/jpeg", "image/webp"}
@@ -64,7 +65,9 @@ def _prompt() -> tuple[str, str]:
 
 def available() -> bool:
     """Whether a vision endpoint is configured."""
-    return bool(config.VL_ENDPOINT)
+    from .vision_connection import current
+    settings = current()
+    return bool(settings["enabled"] and settings["base_url"])
 
 
 def _context_block(context: str) -> str:
@@ -89,9 +92,11 @@ def _parse_verdict(text: str) -> dict:
     return {"verdict": verdict, "reason": str(data.get("reason", "")).strip()[:120]}
 
 
-def check_figure(image_bytes: bytes, mime: str, claim: str, context: str = "") -> dict:
+def check_figure(image_bytes: bytes, mime: str, claim: str, context: str = "", connection_override: dict | None = None) -> dict:
     """Return {ok, verdict, reason, model, latency_ms} or {ok: False, code, error}."""
-    if not available():
+    from .vision_connection import current
+    connection = connection_override or current()
+    if not connection["enabled"] or not connection["base_url"]:
         return {
             "ok": False,
             "code": "not_configured",
@@ -110,7 +115,7 @@ def check_figure(image_bytes: bytes, mime: str, claim: str, context: str = "") -
 
     data_uri = f"data:{mime};base64," + base64.b64encode(image_bytes).decode("ascii")
     payload = {
-        "model": config.VL_MODEL,
+        "model": connection["model"],
         "max_tokens": 300 if prompt_style() == "4" else 180,
         "temperature": 0,
         "messages": [
@@ -124,21 +129,22 @@ def check_figure(image_bytes: bytes, mime: str, claim: str, context: str = "") -
         ],
     }
     headers = {"Content-Type": "application/json"}
-    if config.VL_API_KEY:
-        headers["Authorization"] = f"Bearer {config.VL_API_KEY}"
+    if connection.get("api_key"):
+        headers["Authorization"] = f"Bearer {connection['api_key']}"
 
     started = time.perf_counter()
     try:
         resp = requests.post(
-            config.VL_ENDPOINT + "/chat/completions",
+            connection["base_url"] + "/chat/completions",
             json=payload,
             headers=headers,
-            timeout=config.VL_TIMEOUT,
+            timeout=connection["timeout"],
+            allow_redirects=False,
         )
     except requests.RequestException as exc:  # noqa: BLE001
         return {"ok": False, "code": "unreachable", "error": "核验服务连不上：视觉模型未启动或网络不通，请检查视觉服务后重试"}
     latency_ms = int((time.perf_counter() - started) * 1000)
-    if resp.status_code >= 400:
+    if resp.status_code >= 300:
         return {
             "ok": False,
             "code": "http_error",
@@ -153,7 +159,7 @@ def check_figure(image_bytes: bytes, mime: str, claim: str, context: str = "") -
         "ok": True,
         "verdict": parsed["verdict"],
         "reason": parsed["reason"],
-        "model": config.VL_MODEL,
+        "model": connection["model"],
         "latency_ms": latency_ms,
         "prompt_version": _prompt()[0],
         "context_chars": min(len((context or "").strip()), MAX_CONTEXT_CHARS),
@@ -191,7 +197,7 @@ def check_claims(image_bytes: bytes, mime: str, claims: list[str], context: str 
     return {
         "ok": ok,
         "items": items,
-        "model": config.VL_MODEL,
+        "model": current_vision()["model"],
         "prompt_version": _prompt()[0],
         "max_claims": MAX_CLAIMS,
         "context_chars": min(len((context or "").strip()), MAX_CONTEXT_CHARS),

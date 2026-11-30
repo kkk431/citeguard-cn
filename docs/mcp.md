@@ -292,3 +292,27 @@ printf '%s\n' '{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocol
 - [API 与 Python SDK](api.md)
 - [CiteGuard Live](live.md)
 - [生态与接入面](ecosystem.md)
+
+
+### 原论文题录与摘要检索
+
+新增 `citeguard_lookup_paper`，参数 `title`、`doi` 至少提供一项。
+此工具和图谱的“联网核对题名与摘要”共用 `/api/papers/lookup`：并行查询 OpenAlex、Crossref、arXiv，返回论文题录、来源链接、来源提供的摘要原文、候选及匹配状态。
+只有相同 DOI，或题名相似度达到 0.92 且年份兼容的候选，才标为 `accepted`。
+MCP 客户端中的模型可以根据引用原文修正检索词、调用工具、核对候选；`unconfirmed` 候选需要进一步核对，不能直接认定为该引用。
+工具不会生成或翻译摘要，不会将模型生成文字当成摘要原文。来源没有摘要时明确返回空值。
+
+本地服务使用 18000 端口时，请将 MCP 客户端配置中的 `CITEGUARD_BASE_URL` 设置为 `http://127.0.0.1:18000`。此 MCP 服务提供工具能力；不会自动把网页中的模型设置变成具备检索工具的代理。
+
+双栏 OCR 阅读顺序修复仅对重新分析生效。旧报告保留；图谱联网确认结果单独写入报告目录 `graph-ref-*.json`，不改写原核验结论。
+
+
+### 被引全文取证
+
+`citeguard_fulltext_evidence` 接受 `claim`、`title`（必填）及 `doi`、`url`、`abstract`（可选）。该工具调用 `/api/support/fulltext` 的 `retrieve_only` 模式，返回检索片段、PDF 页码、来源和证据层级。模型可据此引用原文；工具返回的检索片段不是支持度结论。
+
+网页报告中可信匹配条目的证据抽屉提供“获取被引全文并重新核对”。它显示本次结果，原报告保留。重新上传分析时，支持度主流程默认优先全文取证，结果写入新报告及 JSON/Markdown/HTML 导出。
+
+当前自动获取 OpenAlex 提供的开放 PDF 和 arXiv PDF；下载上限 25 MB、读取前 40 页、每篇最多选取 3 个片段。PDF 首页须确认题名；付费、登录、无法解析文字的扫描件不绕过访问限制，取证失败明确降级为摘要或无证据。数值匹配是初筛，不代表单位、实验条件、数据集和统计口径已完全核实。自动提取表格的序号不同于论文表号，无法抽取的表格可能仅出现在正文文本中；未命中不等于全文不存在证据。
+
+MCP 首次全文取证可能较慢，建议设置 `CITEGUARD_MCP_TIMEOUT=180`。设置 `CITEGUARD_SUPPORT_FULLTEXT=0` 可关闭自动全文获取。下载后的解析文本缓存在 `data/cache/fulltext`，不保存下载的 PDF。

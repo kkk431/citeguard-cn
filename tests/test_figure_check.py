@@ -2,8 +2,15 @@
 from __future__ import annotations
 
 import requests
+import pytest
 
-from citeguard import config, figure_check
+from citeguard import config, figure_check, vision_connection
+
+
+@pytest.fixture(autouse=True)
+def no_saved_vision_connection(monkeypatch):
+    """Exercise environment defaults without reading the user's saved settings."""
+    monkeypatch.setattr(vision_connection, "read_private", lambda _path: {})
 
 
 class FakeResponse:
@@ -50,7 +57,7 @@ def test_success_parses_json_code_fence(monkeypatch):
     monkeypatch.setattr(config, "VL_MODEL", "qwen2.5-vl-7b")
     calls = {}
 
-    def fake_post(url, json=None, headers=None, timeout=None):
+    def fake_post(url, json=None, headers=None, timeout=None, **kwargs):
         calls["url"] = url
         calls["json"] = json
         calls["headers"] = headers
@@ -75,7 +82,7 @@ def test_prompt_style_v4_adds_steps(monkeypatch):
     monkeypatch.setattr(config, "FIGURE_PROMPT_STYLE", "4")
     captured = {}
 
-    def fake_post(url, json=None, headers=None, timeout=None):
+    def fake_post(url, json=None, headers=None, timeout=None, **kwargs):
         captured["json"] = json
         return FakeResponse(200, _completion('{"observation":"柱状图","verdict":"contradicted","reason":"数值不符"}'))
 
@@ -93,7 +100,7 @@ def test_sends_bearer_when_key_configured(monkeypatch):
     monkeypatch.setattr(config, "VL_API_KEY", "secret")
     captured = {}
 
-    def fake_post(url, json=None, headers=None, timeout=None):
+    def fake_post(url, json=None, headers=None, timeout=None, **kwargs):
         captured["headers"] = headers
         return FakeResponse(200, _completion('{"verdict":"contradicted","reason":"年份不对"}'))
 
@@ -165,7 +172,7 @@ def test_context_is_included_and_truncated(monkeypatch):
     monkeypatch.setattr(config, "VL_ENDPOINT", "http://gpu:8099/v1")
     captured = {}
 
-    def fake_post(url, json=None, headers=None, timeout=None):
+    def fake_post(url, json=None, headers=None, timeout=None, **kwargs):
         captured["json"] = json
         return FakeResponse(200, _completion('{"verdict":"supported","reason":"正文一致"}'))
 
@@ -184,7 +191,7 @@ def test_context_omitted_keeps_figure_only_prompt(monkeypatch):
     monkeypatch.setattr(config, "VL_ENDPOINT", "http://gpu:8099/v1")
     captured = {}
 
-    def fake_post(url, json=None, headers=None, timeout=None):
+    def fake_post(url, json=None, headers=None, timeout=None, **kwargs):
         captured["json"] = json
         return FakeResponse(200, _completion('{"verdict":"insufficient","reason":"缺少坐标轴"}'))
 

@@ -387,6 +387,8 @@ def analyze_text(
         consistency,
     )
     # How much of this report came from the user's own library, and how big it is.
+    from .paper_identity import extract_identity
+    report["paper"] = extract_identity(text, source_name)
     local_hits = sum(
         1
         for v in verify_results
@@ -601,7 +603,7 @@ def _judge_support(
                 "evidence": "",
                 "claim": claim_text,
             }
-        elif not abstract:
+        elif not abstract and not config.SUPPORT_FULLTEXT:
             skipped_no_abstract += 1
             results[i] = {
                 "label": "not_checked",
@@ -632,7 +634,7 @@ def _judge_support(
                     "claim": claim_text,
                 }
             else:
-                pending.append((i, claim_text, abstract, best_title, ref.doi))
+                pending.append((i, claim_text, abstract, best_title, (ver.best.doi if ver and ver.best else "") or ref.doi))
 
     def _normalise(res: dict | None, claim_text: str) -> dict:
         if res is None:
@@ -652,6 +654,12 @@ def _judge_support(
             pass
         return res
 
+    def _judge_with_fulltext(i, claim_text, abstract, best_title, doi):
+        from .fulltext import judge_cited_evidence
+        ver = verify_results[i]
+        url = (ver.best.url if ver and ver.best else "") or ""
+        return judge_cited_evidence(claim_text, best_title, doi, url, abstract, judge=judge_support)
+
     judged = 0
     total = len(pending)
     workers = max(1, min(int(getattr(config, "SUPPORT_WORKERS", 1) or 1), total or 1))
@@ -660,14 +668,14 @@ def _judge_support(
         step(90, f"支持度判定 0/{total}")
         if workers == 1:
             for i, claim_text, abstract, best_title, doi in pending:
-                res = judge_support(claim_text, abstract, best_title, doi)
-                results[i] = apply_grounding(_normalise(res, claim_text), abstract)
+                res = _judge_with_fulltext(i, claim_text, abstract, best_title, doi)
+                results[i] = _normalise(res, claim_text)
                 judged += 1
                 step(90 + int(6 * judged / total), _stage_with_eta("支持度判定", judged, total, support_started))
         else:
             with ThreadPoolExecutor(max_workers=workers) as pool:
                 futures = {
-                    pool.submit(judge_support, claim_text, abstract, best_title, doi): (
+                    pool.submit(_judge_with_fulltext, i, claim_text, abstract, best_title, doi): (
                         i,
                         claim_text,
                         abstract,
@@ -680,7 +688,7 @@ def _judge_support(
                         res = fut.result()
                     except Exception:
                         res = None
-                    results[i] = apply_grounding(_normalise(res, claim_text), abstract)
+                    results[i] = _normalise(res, claim_text)
                     judged += 1
                     step(90 + int(6 * judged / total), _stage_with_eta("支持度判定", judged, total, support_started))
 

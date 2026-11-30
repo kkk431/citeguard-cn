@@ -147,16 +147,19 @@ def build_report(
 ) -> dict:
     counts = _stats(verify)
     total = len(refs)
-    avg_compliance = round(sum(c.score for c in compliance) / total, 1) if total else 0.0
+    applicable = [c for c in compliance if c.applicable]
+    avg_compliance = round(sum(c.score for c in applicable) / len(applicable), 1) if applicable else None
+    from .citation_style import assess_style
+    style = assess_style(refs)
     risk = (
         round(
             100
-            * (counts["Major"] + 0.5 * counts["Minor"] + 0.3 * counts["Unverified"])
-            / total,
+            * (counts["Major"] + 0.5 * counts["Minor"])
+            / (counts["Exact"] + counts["Minor"] + counts["Major"]),
             1,
         )
-        if total
-        else 0.0
+        if total and (counts["Exact"] + counts["Minor"] + counts["Major"]) / total >= .8
+        else None
     )
 
     support_counts = None
@@ -201,15 +204,19 @@ def build_report(
         "note": "未做正文引注一致性检查",
     }
     review = _review_summary(items, counts, support_counts, consistency, total)
+    if counts["Unknown"] + counts["Unverified"] > total * .2:
+        review.update(level="incomplete", decision="核验尚未完成，暂不能形成整体评价；先检查解析质量与数据源。")
 
     return {
         "generated_at": datetime.now().isoformat(timespec="seconds"),
         "input": str(input_path),
+        "citation_style": style,
         "stats": {
             "total": total,
             "intext_citations": len(intext),
             **counts,
             "avg_compliance": avg_compliance,
+            "compliance_checked": len(applicable),
             "risk_index": risk,
             "support": support_counts,
             "support_meta": support_meta
@@ -277,7 +284,7 @@ def render_markdown(report: dict) -> str:
     lines += [
         f"- 参考文献：**{s['total']}** 条｜正文引注：**{s['intext_citations']}** 处",
         f"- 核验结果：真实一致 **{s['Exact']}**｜元数据偏差 **{s['Minor']}**｜疑似虚构/错配 **{s['Major']}**｜无法核验 **{s['Unknown']}**",
-        f"- 新国标合规均分：**{s['avg_compliance']}/100**｜风险指数：**{s['risk_index']}**",
+        f"- 适用规则检查均分：**{s['avg_compliance'] if s['avg_compliance'] is not None else '未评分'}**｜风险指标：**{s['risk_index'] if s['risk_index'] is not None else '核验覆盖不足'}**",
         f"- 结论：{_markdown_verdict(s)}",
     ]
     health = report.get("health") or {}
@@ -290,6 +297,10 @@ def render_markdown(report: dict) -> str:
         top = (health.get("top_fixes") or [])[:2]
         if top:
             lines.append("- 最该先修：" + "；".join(f"{x['title']}（{x['detail']}）" for x in top))
+    if health and health.get("overall") is None:
+        lines.append("- 引用健康画像：**暂不评级**；" + "；".join(health.get("rating_reasons") or []))
+    if report.get("citation_style"):
+        lines.append("- 适用规则：" + report["citation_style"]["label"] + "；" + report["citation_style"]["note"])
     cfg = report.get("run_config") or {}
     if cfg:
         lines.append(
@@ -358,8 +369,19 @@ def render_markdown(report: dict) -> str:
         }.get(sup.get("label"), "—")
         lines.append(
             f"| {item.get('index', '')} | {STATUS_LABEL.get(status, status)} | {sup_label} | {title} | "
-            f"{p.get('year', '')} | {p.get('venue', '')[:18]} | {evidence} | {c.get('score', '')} |"
+            f"{p.get('year') or '待核对'} | {p.get('venue', '')[:18]} | {evidence} | {c.get('score') if c.get('score') is not None else '未评分'} |"
         )
+    sourced = [item for item in report["references"] if (item.get("support") or {}).get("evidence_level")]
+    if sourced:
+        lines += ["", "## 引用支持度证据来源与定位", ""]
+        for item in sourced:
+            sup = item["support"]
+            lines.append(f"### 引用 [{item.get('index', '')}] · {sup.get('evidence_level')}")
+            lines.append(f"来源：{sup.get('evidence_source', '')}")
+            lines.append(f"判定证据原句：{sup.get('evidence', '')}")
+            for passage in sup.get("retrieved_passages", []):
+                lines.append(f"PDF 第 {passage['page']} 页 · {passage['kind']}：\n\n{passage['text']}\n")
+            lines.append(sup.get("evidence_limitation", ""))
     suggested = [
         (item.get("index"), item.get("suggested_entry"))
         for item in report["references"]
@@ -539,6 +561,10 @@ def render_html(report: dict) -> str:
                 f'<div style="margin-top:4px">引用句：{html.escape(sup.get("claim", ""))}</div>'
                 f'<div>理由：{html.escape(sup.get("reason", ""))}</div>'
                 + (f'<div>证据：{html.escape(sup.get("evidence", ""))}</div>' if sup.get("evidence") else "")
+                + (f'<div>证据层级：{html.escape(sup["evidence_level"])}</div>' if sup.get("evidence_level") else "")
+                + (f'<div>来源：{html.escape(sup["evidence_source"])}</div>' if sup.get("evidence_source") else "")
+                + "".join(f'<details><summary>被引 PDF 第 {p["page"]} 页 · {html.escape(p["kind"])}</summary><pre>{html.escape(p["text"])}</pre></details>' for p in sup.get("retrieved_passages", []))
+                + (f'<div>{html.escape(sup["evidence_limitation"])}</div>' if sup.get("evidence_limitation") else "")
                 + "</div>"
             )
         cards.append(
@@ -547,10 +573,10 @@ def render_html(report: dict) -> str:
               <div class="card-head">
                 <span class="idx">[{item.get('index', '')}]</span>
                 <span class="badge" style="background:{color}">{STATUS_LABEL.get(status, status)}</span>
-                <span class="score">合规 {c.get('score', '—')}/100</span>
+                <span class="score">规则检查 {c.get('score') if c.get('score') is not None else '未评分'}</span>
               </div>
               <div class="title">{html.escape(p.get('title') or item['raw'][:120])}</div>
-              <div class="meta">{html.escape(authors)} · {p.get('year', '')} · {html.escape(p.get('venue', ''))}</div>
+              <div class="meta">{html.escape(authors)} · {p.get('year') or '待核对'} · {html.escape(p.get('venue', ''))}</div>
               <div class="raw">{html.escape(item['raw'])}</div>
               <div class="evidence">
                 核验：title_sim={v.get('title_sim', 0):.2f} · year_match={v.get('year_match')} · author_match={v.get('author_match', 0):.2f}
@@ -659,6 +685,8 @@ def render_html(report: dict) -> str:
             + "</div>"
         )
 
+    if health and health.get("overall") is None:
+        health_html = '<div class="card"><b>综合评价：暂不评级</b><p>' + html.escape("；".join(health.get("rating_reasons") or [])) + '</p></div>'
     return f"""<!doctype html>
 <html lang="zh-CN">
 <head>
@@ -720,7 +748,7 @@ def render_html(report: dict) -> str:
     <div class="stat"><b style="color:#d97706">{s['Minor']}</b><span>元数据偏差</span></div>
     <div class="stat"><b style="color:#dc2626">{s['Major']}</b><span>疑似虚构/错配</span></div>
     <div class="stat"><b style="color:#6b7280">{s.get('Unverified', 0)}</b><span>未找到匹配</span></div>
-    <div class="stat"><b>{s['avg_compliance']}</b><span>新国标合规均分</span></div>
+    <div class="stat"><b>{s['avg_compliance'] if s['avg_compliance'] is not None else '未评分'}</b><span>适用规则检查均分</span></div>
   </div>
   {verdict_html}
   {review_html}

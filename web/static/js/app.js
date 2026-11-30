@@ -288,7 +288,7 @@
           { kind: "page", label: "报告", sub: "全部报告 · 批量聚合", url: "/history" },
           { kind: "page", label: "题录库", sub: "本地中文元数据", url: "/library" },
           { kind: "page", label: "工具", sub: "图表 · 对比 · 发现", url: "/figure" },
-          { kind: "page", label: "关于", sub: "评测 · 模型 · 边界", url: "/about" },
+          { kind: "page", label: "设置", sub: "API · 模型 · 运行状态", url: "/settings/models" },
         ],
       },
       {
@@ -298,9 +298,10 @@
           { kind: "action", label: "批量判定", sub: "一次最多 50 条", url: "/batch" },
           { kind: "action", label: "多篇对比", sub: "横向看几篇论文", url: "/compare" },
           { kind: "action", label: "文献发现", sub: "按主题找候选", url: "/discover" },
-          { kind: "action", label: "CiteMap 证据地图", sub: "2 个主题 × 15 篇开放论文", url: "/citemap" },
+          { kind: "action", label: "论文图谱", sub: "围绕一篇论文探索引用", url: "/paper-graph" },
+          { kind: "action", label: "CiteMap 证据地图", sub: "按主题检索论文、浏览断言与证据", url: "/citemap" },
           { kind: "action", label: "批量聚合", sub: "一批论文的体检账", url: "/aggregate" },
-          { kind: "action", label: "评测", sub: "可复核的数字与证据", url: "/benchmark" },
+          { kind: "action", label: "评测", sub: "可复核的数字与证据", url: "/#evaluation" },
           { kind: "action", label: "模型", sub: "本地或托管判官", url: "/settings/models" },
           { kind: "action", label: "开始一次新体检", sub: "回到工作台并选择文件", url: "/workspace#upload-card" },
           { kind: "action", label: "用示例论文试试", sub: "工作台内置示例", url: "/workspace?sample=1" },
@@ -309,6 +310,7 @@
       {
         name: "链接",
         items: [
+          { kind: "link", label: "项目展示首页", sub: "项目介绍、实验评测与开放成果", url: "/" },
           { kind: "link", label: "GitHub 仓库", sub: "kkk431/citeguard-cn", url: "https://github.com/kkk431/citeguard-cn" },
         ],
       },

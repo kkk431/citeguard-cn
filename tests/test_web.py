@@ -163,7 +163,7 @@ def test_benchmark_page_renders(plain_client):
     resp = plain_client.get("/benchmark")
     assert resp.status_code == 200
     assert "CiteBench" in resp.text
-    assert "运行状态" in resp.text
+    assert "运行状态" not in resp.text
     assert "标签质量审计" in resp.text
     assert "中文覆盖率试点" in resp.text
     assert "万方" in resp.text
@@ -173,7 +173,7 @@ def test_benchmark_page_renders(plain_client):
 
 def test_benchmark_status_never_leaks_secrets(plain_client, monkeypatch):
     monkeypatch.setenv("DEEPSEEK_API_KEY", "sk-secret-should-not-leak")
-    resp = plain_client.get("/benchmark")
+    resp = plain_client.get("/settings/models")
     assert resp.status_code == 200
     assert "运行状态" in resp.text
     assert "sk-secret-should-not-leak" not in resp.text
@@ -890,7 +890,7 @@ def test_navigation_groups_are_clear(plain_client):
     assert r.status_code == 200
     assert 'aria-label="主导航"' in r.text
     # 五个任务分组；具体页面放在分组内的标签里，不再平铺在导航。
-    for label in ("工作台", "报告", "题录库", "工具", "关于"):
+    for label in ("工作台", "报告", "题录库", "工具", "设置"):
         assert label in r.text
     assert "rail-more" not in r.text
 
@@ -909,9 +909,11 @@ def test_section_tabs_group_related_tasks(plain_client):
     for label in ("图表核验", "多篇对比", "文献发现"):
         assert label in tools
 
-    about = plain_client.get("/about").text
-    for label in ("关于", "评测", "模型"):
-        assert label in about
+    showcase = plain_client.get("/about").text
+    for label in ("方法架构与开源资源", "实验评测与成果记录", "案例展示与功能演示"):
+        assert label in showcase
+    settings = plain_client.get("/settings/models").text
+    assert "配置我的 API" in settings and "运行状态" in settings
 
 
 def test_report_checks_use_a_side_drawer():
@@ -953,7 +955,8 @@ def test_chart_pages_load_the_chart_layer(plain_client):
     benchmark = plain_client.get("/benchmark").text
     assert "CiteBench-CN v2" in benchmark
     assert 'id="cb2-detection"' in benchmark
-    assert "benchmark.js" in benchmark
+    assert "showcase.js" in benchmark
+    assert "benchmark.js" in _Path("web/static/js/showcase.js").read_text(encoding="utf-8")
 
     batch = plain_client.get("/batch").text
     assert 'id="bt-result"' in batch
@@ -1526,3 +1529,14 @@ def test_report_reader_zoom_and_existing_controls_are_preserved():
     css = (root / "web" / "static" / "css" / "report_reader.css").read_text(encoding="utf-8")
     for token in [".pv-zoom-btn", ".pv-zoom-value", ".page-viewer-zoom"]:
         assert token in css, token
+
+
+def test_showcase_legacy_routes_and_settings_separation(plain_client):
+    for url, anchor in (("/about", "/#architecture"), ("/benchmark", "/#evaluation")):
+        response = plain_client.get(url, follow_redirects=False)
+        assert response.status_code == 302
+        assert response.headers["location"] == anchor
+    settings = plain_client.get("/settings/models").text
+    assert "运行状态" in settings
+    assert 'href="/about"' not in settings
+    assert "CiteBench-CN 评测" not in settings
