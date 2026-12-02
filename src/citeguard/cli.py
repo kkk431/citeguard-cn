@@ -99,7 +99,7 @@ def _print_summary(report: dict, source: str) -> None:
 
 
 def main(argv: list[str] | None = None) -> int:
-    ap = argparse.ArgumentParser(description="CiteGuard-CN: Chinese citation verification + GB/T 7714-2025 check")
+    ap = argparse.ArgumentParser(description="CiteGuard: academic citation verification and GB/T 7714-2025 checks")
     ap.add_argument("--input", help="paper file (.pdf/.docx/.txt/.md) or a directory for batch mode")
     ap.add_argument("--refs", help="optional separate reference-list file")
     ap.add_argument("--refs-only", action="store_true", help="treat --input as a reference list, not a full paper")

@@ -1,3 +1,3 @@
-"""CiteGuard-CN: Chinese citation verification + GB/T 7714-2025 compliance (research prototype)."""
+"""CiteGuard: academic citation verification and reference format checks."""
 
 __version__ = "0.1.0"

@@ -1,5 +1,5 @@
-site_name: CiteGuard-CN 文档
-site_description: 中文引文核验工作台：真实性 / 引用支持度 / GB/T 7714-2025 格式
+site_name: 引证卫士 CiteGuard 文档
+site_description: 论文引文核验工作台，支持中英文论文的题录核验、引用支持度与格式检查
 site_author: CiteGuard-CN
 repo_url: https://github.com/kkk431/citeguard-cn
 docs_dir: docs

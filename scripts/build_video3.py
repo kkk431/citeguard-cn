@@ -29,7 +29,7 @@ F = {k: v / SPEED for k, v in marks.items()}
 print(f"raw={RAW_DUR:.1f}s speed={SPEED:.3f} final={FINAL:.1f}s total={TOTAL:.1f}s")
 
 SEGMENTS: list[tuple[str, float, str]] = [
-    ("start", 0.4, "引证卫士，中文引文核验工作台。"),
+    ("start", 0.4, "引证卫士，论文引文核验工作台。"),
     ("home", 0.3, "查存在、查支持、查格式，三个问题一次说清。"),
     ("submitted", 0.3, "上传 PDF；解析、比对、判支持度、查国标，每一步都看得见。"),
     ("report_ready", 0.5, "十五条引用，零条严重不符，格式均分八十七点七。"),
@@ -114,7 +114,7 @@ def card(name: str, lines: list[tuple[str, int, str, str]], accent: str) -> Path
 def intro_card() -> Path:
     return card("t3_intro", [
         ("引证卫士", 160, "#f4fbf8", "C:/Windows/Fonts/msyhbd.ttc"),
-        ("CiteGuard-CN · 中文引文核验工作台", 44, "#9fc9c0", "C:/Windows/Fonts/msyh.ttc"),
+        ("CiteGuard · 论文引文核验工作台", 44, "#9fc9c0", "C:/Windows/Fonts/msyh.ttc"),
         ("存在性 · 引用支持度 · GB/T 7714-2025", 34, "#7ff0cf", "C:/Windows/Fonts/msyh.ttc"),
     ], "#7ff0cf")
 

@@ -1,6 +1,6 @@
 <section class="wrap" style="padding:32px 0 8px">
-  <h3 class="serif" style="font-size:34px;font-weight:600;margin:6px 0 10px">一个开源的引文核验工作台</h3>
-  <p style="color:var(--ink-2);max-width:74ch;margin:0">引证卫士把「中文引文解析、多源元数据核验、引用支持度判定、GB/T 7714-2025 规则检查」串成一条可复现的流水线。代码、评测集与规则库开源；不依赖知网/万方，不使用不可再分发的数据。</p>
+  <h3 class="serif" style="font-size:34px;font-weight:600;margin:6px 0 10px">开源论文引文核验工作台</h3>
+  <p style="color:var(--ink-2);max-width:74ch;margin:0">引证卫士把「引文解析、多源元数据核验、引用支持度判定、适用格式检查」串成一条可复现的流水线。代码、评测集与规则库开源；不依赖知网/万方，不使用不可再分发的数据。</p>
 </section>
 
 <section class="wrap section">
@@ -8,7 +8,7 @@
   <div class="arch">
     <div class="node"><b>输入</b><span>PDF / Word / 文本</span><em>pdfplumber / python-docx</em></div>
     <div class="arrow">→</div>
-    <div class="node"><b>中文引文解析</b><span>夹注↔文献表对齐、字段抽取</span><em>自研</em></div>
+    <div class="node"><b>引文解析</b><span>夹注↔文献表对齐、字段抽取</span><em>自研</em></div>
     <div class="arrow">→</div>
     <div class="node"><b>多源核验</b><span>本地题录库 → OpenAlex → Crossref → arXiv；DOI 跨机构回退</span><em>CC0 / 开放 API</em></div>
     <div class="arrow">→</div>
@@ -17,7 +17,7 @@
     <div class="node"><b>报告</b><span>逐条证据 + 修复建议</span><em>自研</em></div>
   </div>
   <div class="arch" style="grid-template-columns:repeat(3,1fr);margin-top:8px">
-    <div class="node"><b>GB/T 7714-2025 规则引擎</b><span>17 个类型码 · 13 类必备字段模板</span><em>自研</em></div>
+    <div class="node"><b>自适应引用格式检查</b><span>GB/T 7714-2025 · LNCS · 作者—年份 · IEEE 类结构</span><em>自研</em></div>
     <div class="node"><b>可插拔 LLM judge</b><span>OpenAI 兼容接口；当前用 DeepSeek，可切本地 Qwen3-8B</span><em>可选 · 未绑定权重</em></div>
     <div class="node"><b>PDF / Word 解析</b><span>pdfplumber → pypdf 回退；.docx 段落与表格</span><em>MIT / BSD</em></div>
   </div>

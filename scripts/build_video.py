@@ -14,7 +14,7 @@ AUD.mkdir(parents=True, exist_ok=True)
 VOICE = "zh-CN-YunxiNeural"
 
 SEGMENTS = [
-    (0.5, "引证卫士，中文引文核验工作台。查存在、查支持、查格式，三个问题，一次说清。"),
+    (0.5, "引证卫士，论文引文核验工作台。查存在、查支持、查格式，三个问题，一次说清。"),
     (8.5, "所有核验都在本地流水线里跑，模型只是其中一环。"),
     (12.0, "先看一条真实论文。上传 PDF，打开支持度判定和正文图表抽检。"),
     (19.5, "解析、切分参考文献、逐条比对题录、判定引用支持度、检查国标格式，每一步都在页面上。"),
@@ -75,7 +75,7 @@ def card(name: str, lines: list[tuple[str, int, str, str]], accent="#7ff0cf") ->
 def make_cards() -> tuple[Path, Path]:
     intro = card("card_intro", [
         ("引证卫士", 160, "#f4fbf8", FONT),
-        ("CiteGuard-CN · 中文引文核验工作台", 44, "#9fc9c0", FONT_R),
+        ("CiteGuard · 论文引文核验工作台", 44, "#9fc9c0", FONT_R),
         ("存在性 · 引用支持度 · GB/T 7714-2025", 34, "#7ff0cf", FONT_R),
     ])
     end = card("card_end", [

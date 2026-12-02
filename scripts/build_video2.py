@@ -34,7 +34,7 @@ def remap(t: float, m: dict) -> float:
 
 # anchor, offset (raw seconds relative to anchor), text
 SEGMENTS = [
-    ("start", 0.4, "引证卫士，一个中文引文核验工作台。查存在、查支持、查格式。"),
+    ("start", 0.4, "引证卫士，一个论文引文核验工作台。查存在、查支持、查格式。"),
     ("home", 0.6, "所有核验，都在本地流水线里跑。"),
     ("submitted", 1.2, "先上传一篇真实论文，打开支持度判定和正文图表抽检。解析、切分、比对、判定，每一步都在页面上。"),
     ("report_ready", 1.0, "十五条引用，零条严重不符。格式均分、正文一致率、支持度分布，都在总览里。"),
@@ -96,7 +96,7 @@ def make_cards() -> tuple[Path, Path]:
         return p
     intro = card("card_intro3", [
         ("引证卫士", 160, "#f4fbf8", FONT),
-        ("CiteGuard-CN · 中文引文核验工作台", 44, "#9fc9c0", FONT_R),
+        ("CiteGuard · 论文引文核验工作台", 44, "#9fc9c0", FONT_R),
         ("存在性 · 引用支持度 · GB/T 7714-2025", 34, "#7ff0cf", FONT_R),
     ])
     end = card("card_end3", [

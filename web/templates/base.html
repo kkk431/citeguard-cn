@@ -3,8 +3,8 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>{% block title %}引证卫士 CiteGuard · 中文论文引文体检{% endblock %}</title>
-  <meta name="description" content="中文论文引文体检：真实性核验、引用支持度、GB/T 7714-2025 合规检查、图表结论核验。">
+  <title>{% block title %}引证卫士 CiteGuard · 论文引文核验工作台{% endblock %}</title>
+  <meta name="description" content="论文引文核验工作台，支持中英文论文的题录核验、引用支持度、格式检查与图表结论核验。">
   <link rel="stylesheet" href="/static/css/app.css?v={{ request.app.version }}">
   <link rel="stylesheet" href="/static/css/refresh.css?v={{ request.app.version }}-showcase-1">
     <link rel="icon" type="image/svg+xml" href="/static/img/favicon.svg">
@@ -87,7 +87,7 @@
     <main id="main">{% block content %}{% endblock %}</main>
 
     <footer class="foot">
-      <div>引证卫士 CiteGuard-CN · 核验依据 OpenAlex / Crossref / arXiv / 本地题录库公开元数据</div>
+      <div>引证卫士 CiteGuard · 核验依据 OpenAlex / Crossref / arXiv / 本地题录库公开元数据</div>
       <div>GB/T 7714-2025 规则检查为辅助提示，以国家标准原文与人工复核为准 · 原文件分析后删除</div>
     </footer>
   </div>

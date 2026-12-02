@@ -237,12 +237,12 @@ r2 = p2.add_run("佐证材料（可选）· 当前全项目证据")
 _set_font(r2, 17, False, RGBColor(0xBF, 0xE8, 0xF5))
 
 _p("让每一条引用，都经得起追问。", 20, True, NAVY, WD_ALIGN_PARAGRAPH.CENTER, 8)
-_p("中文引文核验工作台 · 从存在、支持到格式与证据", 11, False, GRAY, WD_ALIGN_PARAGRAPH.CENTER, 18)
+_p("论文引文核验工作台 · 从存在、支持到格式与证据", 11, False, GRAY, WD_ALIGN_PARAGRAPH.CENTER, 18)
 
 _kv([
     ["团队名称", TEAM],
     ["团队编号", TEAM_ID],
-    ["作品名称", "引证卫士：中文引文核验工作台"],
+    ["作品名称", "引证卫士 CiteGuard · 论文引文核验工作台"],
     ["参赛方向", "开源赋能的 AI 应用创新"],
     ["材料版本", f"{VERSION}（2026-11-19）"],
     ["代码仓库", REPO],
